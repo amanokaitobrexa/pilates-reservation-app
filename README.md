@@ -1,5 +1,7 @@
 # 予約管理アプリ（テスト練習）
 
+[![Run Tests](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml/badge.svg)](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml)
+
 FastAPI で作った予約管理の API と画面です。
 API のテストは pytest、画面のテストは Playwright で行っています。
 
