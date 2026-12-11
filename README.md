@@ -24,6 +24,8 @@ python3 -m uvicorn app:app --reload
 
 ブラウザで `http://127.0.0.1:8000/` を開きます。
 
+テストの結果は Actions タブで確認できます。
+
 ## テストの実行
 
 ```bash
