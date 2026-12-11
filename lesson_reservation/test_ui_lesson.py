@@ -26,7 +26,8 @@ def test_reserve_duplicate_and_cancel(page: Page):
     expect(page.locator("#message")).to_have_text("この枠はすでに予約済みです")
 
     # 3. キャンセルボタンを押すと一覧から消えることを確認
-    page.get_by_role("button", name="キャンセル").first.click()
+    row = page.locator("#list li", has_text="プレイライ太郎")
+    row.page.get_by_role("button", name="キャンセル").click()
 
     expect(page.locator("#message")).to_have_text("キャンセルしました")
     expect(page.locator("#list")).not_to_contain_text("プレイライ太郎")
