@@ -39,3 +39,8 @@ def cancel_reservation(reservation_id: int):
             return {"message": "キャンセルしました"}
 
     raise HTTPException(status_code=404, detail="予約が見つかりません")
+
+
+@app.get("/reservations")
+def list_reservations():
+    return reservations

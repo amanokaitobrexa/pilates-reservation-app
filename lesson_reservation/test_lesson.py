@@ -27,3 +27,16 @@ def test_cancel_frees_slot():
     created = client.post("/reservations", json=BODY).json()
     assert client.delete(f"/reservations/{created['id']}").status_code == 200
     assert client.post("/reservations", json=BODY).status_code == 201
+
+
+def test_list_reservations():
+    client.post("/reservations", json=BODY)
+    res = client.get("/reservations")
+    assert res.status_code == 200
+    assert len(res.json()) == 1
+
+
+def test_list_reservations_empty():
+    res = client.get("/reservations")
+    assert res.status_code == 200
+    assert res.json() == []
