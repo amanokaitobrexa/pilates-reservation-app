@@ -14,7 +14,7 @@ def reset_reservations():
 
 def test_create_reservation():
     res = client.post("/reservations", json=BODY)
-    assert res.status_code == 200  # 本当は 201
+    assert res.status_code == 201
 
 
 def test_duplicate_slot_returns_409():
