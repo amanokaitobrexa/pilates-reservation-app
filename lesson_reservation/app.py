@@ -2,6 +2,10 @@ import itertools
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
 
@@ -44,3 +48,8 @@ def cancel_reservation(reservation_id: int):
 @app.get("/reservations")
 def list_reservations():
     return reservations
+
+
+@app.get("/")
+def index():
+    return FileResponse(BASE_DIR / "index.html")

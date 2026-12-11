@@ -40,3 +40,9 @@ def test_list_reservations_empty():
     res = client.get("/reservations")
     assert res.status_code == 200
     assert res.json() == []
+
+
+def test_index_returns_html():
+    res = client.get("/")
+    assert res.status_code == 200
+    assert "text/html" in res.headers["content-type"]

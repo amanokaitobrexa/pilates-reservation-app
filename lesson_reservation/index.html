@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>予約管理</title>
+</head>
+<body>
+  <h1>予約管理</h1>
+
+  <h2>新規予約</h2>
+  <form id="form">
+    <input id="name" placeholder="お名前" required />
+    <input id="instructor" placeholder="担当者" required />
+    <input id="date" type="date" required />
+    <input id="time" placeholder="時間（例：10:00）" required />
+    <button type="submit">予約する</button>
+  </form>
+  <p id="message"></p>
+
+  <h2>予約一覧</h2>
+  <ul id="list"></ul>
+
+  <script>
+    async function loadList() {
+      const res = await fetch("/reservations");
+      const items = await res.json();
+      document.getElementById("list").innerHTML = items
+      .map(r => `
+          <li>
+            ${r.date} ${r.time} / ${r.name}（${r.instructor}）
+            <button onclick="cancelReservation(${r.id})">キャンセル</button>
+          </li>`)
+        .join("");
+    }
+
+    async function cancelReservation(id) {
+        if (!confirm("この予約をキャンセルしますか？")) return;
+
+        const res = await fetch(`/reservations/${id}`, { method: "DELETE" });
+        const data = await res.json();
+        document.getElementById("message").textContent =
+          res.ok ? data.message : data.detail;
+        loadList();
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById("name").value,
+        instructor: document.getElementById("instructor").value,
+        date: document.getElementById("date").value,
+        time: document.getElementById("time").value,
+      };
+      const res = await fetch("/reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      document.getElementById("message").textContent =
+        res.ok ? "予約しました" : data.detail;
+      if (res.ok) loadList();
+    });
+
+    loadList();
+  </script>
+</body>
+</html>
