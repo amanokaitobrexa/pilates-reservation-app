@@ -1,7 +1,7 @@
 import itertools
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pathlib import Path
 from fastapi.responses import FileResponse
 
@@ -14,10 +14,10 @@ id_counter = itertools.count(1)
 
 
 class ReservationCreate(BaseModel):
-    name: str
-    instructor: str
-    date: str
-    time: str
+    name: str = Field(min_length=1)
+    instructor: str = Field(min_length=1)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}")
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d")
 
 
 @app.post("/reservations", status_code=201)

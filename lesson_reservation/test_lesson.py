@@ -46,3 +46,19 @@ def test_index_returns_html():
     res = client.get("/")
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
+
+
+def test_cancel_not_found_returns_404():
+    res = client.delete("/reservations/9999")
+    assert res.status_code == 404
+
+
+def test_empty_name_returns_422():
+    res = client.post("/reservations", json={**BODY, "name": ""})
+    assert res.status_code == 422
+
+
+@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", ""])
+def test_invalid_time_returns_422(invalid_time):
+    res = client.post("/reservations", json={**BODY, "time": invalid_time})
+    assert res.status_code == 422
