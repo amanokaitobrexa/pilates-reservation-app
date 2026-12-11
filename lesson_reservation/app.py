@@ -1,0 +1,41 @@
+import itertools
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+reservations = []
+id_counter = itertools.count(1)
+
+
+class ReservationCreate(BaseModel):
+    name: str
+    instructor: str
+    date: str
+    time: str
+
+
+@app.post("/reservations", status_code=201)
+def create_reservation(data: ReservationCreate):
+    for r in reservations:
+        if (
+            r["instructor"] == data.instructor
+            and r["date"] == data.date
+            and r["time"] == data.time
+        ):
+            raise HTTPException(status_code=409, detail="この枠はすでに予約済みです")
+
+    item = {"id": next(id_counter), **data.model_dump()}
+    reservations.append(item)
+    return item
+
+
+@app.delete("/reservations/{reservation_id}")
+def cancel_reservation(reservation_id: int):
+    for r in reservations:
+        if r["id"] == reservation_id:
+            reservations.remove(r)
+            return {"message": "キャンセルしました"}
+
+    raise HTTPException(status_code=404, detail="予約が見つかりません")
