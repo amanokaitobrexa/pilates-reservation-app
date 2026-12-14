@@ -2,39 +2,83 @@
 
 [![Run Tests](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml/badge.svg)](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml)
 
-FastAPI で作った予約管理の API と画面です。
-API のテストは pytest、画面のテストは Playwright で行っています。
+FastAPI で作った、ピラティススタジオ向けの予約管理アプリです。
+API のテストは pytest、画面のテストは Playwright で行い、CI（GitHub Actions）で自動実行しています。
 
 ## 機能
-- 予約の登録（同じ担当者・同じ日時の重複は不可）
+
+- 予約の登録
 - 予約一覧の表示
 - 予約のキャンセル
 
+## 入力ルール
+
+| 項目 | ルール | 違反時 |
+|---|---|---|
+| 名前 | 1〜20文字。空白のみは不可（前後の空白は削除） | 422 |
+| 担当者 | 1〜20文字。空白のみは不可（前後の空白は削除） | 422 |
+| 日付 | `YYYY-MM-DD` 形式で、存在する日付かつ今日以降 | 422 |
+| 時刻 | `HH:MM` 形式（00:00〜23:59） | 422 |
+| 重複 | 同じ担当者・同じ日付・同じ時刻の予約は1件まで | 409 |
+| キャンセル | 存在しない予約 ID は 404 | 404 |
+
 ## 使用技術
-Python / FastAPI / Pydantic / pytest / Playwright / HTML・JavaScript
+
+Python / FastAPI / Pydantic / pytest / Playwright / HTML・JavaScript / GitHub Actions
 
 ## 起動方法
 
+リポジトリのルートで、依存関係をインストールします。
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m playwright install chromium
+```
+
+サーバーを起動します。
+
 ```bash
 cd lesson_reservation
-python3 -m pip install fastapi uvicorn httpx pytest pytest-playwright pytest-html
-python3 -m playwright install chromium
 python3 -m uvicorn app:app --reload
 ```
 
 ブラウザで `http://127.0.0.1:8000/` を開きます。
 
-テストの結果は Actions タブで確認できます。
-
 ## テストの実行
+
+API のテストは、サーバーなしで実行できます。
 
 ```bash
 cd lesson_reservation
-python3 -m pytest -v
-python3 -m pytest --html=report.html --self-contained-html
+python3 -m pytest test_lesson.py -v
 ```
 
-※ UI テストは、サーバーを起動した状態で実行してください。
+画面のテストは、**サーバーを起動した状態**で実行します。
+
+```bash
+cd lesson_reservation
+python3 -m pytest test_ui_lesson.py -v
+```
+
+### HTML レポート
+
+テスト結果を HTML で出力できます。
+
+```bash
+cd lesson_reservation
+python3 -m pytest test_lesson.py --html=report-api.html --self-contained-html
+open report-api.html
+```
+
+CI でも同じレポートを作成し、GitHub の実行結果（Artifacts の `test-reports`）からダウンロードできます。
+
+## テストの設計
+
+- **同値分割**：正常な値・異常な値のグループごとに代表値を確認
+- **境界値分析**：名前・担当者の文字数（0 / 1 / 20 / 21 文字）、時刻（00:00 / 23:59 / 24:00）、日付（前日 / 当日）
+- **デシジョンテーブル**：重複判定（担当者・日付・時刻の組み合わせ）
 
 ## 開発の進め方
+
 テストを先に書いて失敗（赤）を確認し、実装して成功（緑）にする流れで作りました。
+Pull Request ごとに CI が走り、✅ になったものだけを `main` にマージしています。
