@@ -1,10 +1,14 @@
 import pytest
+from datetime import date, timedelta
 from fastapi.testclient import TestClient
 import app as lesson
 
 client = TestClient(lesson.app)
+TODAY = date.today()
+FUTURE_DATE = (TODAY + timedelta(days=30)).isoformat()
+OTHER_FUTURE_DATE = (TODAY + timedelta(days=31)).isoformat()
 
-BODY = {"name": "お客様１", "instructor": "スタッフ１", "date": "2026-12-20", "time": "10:00"}
+BODY = {"name": "お客様１", "instructor": "スタッフ１", "date": FUTURE_DATE, "time": "10:00"}
 
 
 @pytest.fixture(autouse=True)
@@ -82,3 +86,49 @@ def test_too_long_name_returns_422():
 def test_whitespace_only_name_returns_422():
     res = client.post("/reservations", json={**BODY, "name": "   "})
     assert res.status_code == 422
+
+@pytest.mark.parametrize("invalid_date", ["2099-02-30", "2099-13-45", "2099-00-10", "2099-02-29"])
+def test_nonexistent_date_returns_422(invalid_date):
+    res = client.post("/reservations", json={**BODY, "date": invalid_date})
+    assert res.status_code == 422
+
+
+def test_leap_day_returns_201():
+    res = client.post("/reservations", json={**BODY, "date": "2096-02-29"})
+    assert res.status_code == 201
+
+
+def test_past_date_returns_422():
+    res = client.post("/reservations", json={**BODY, "date": "2000-01-01"})
+    assert res.status_code == 422
+    
+
+def test_yesterday_returns_422():
+    yesterday = (TODAY - timedelta(days=1)).isoformat()
+    res = client.post("/reservations", json={**BODY, "date": yesterday})
+    assert res.status_code == 422
+
+
+def test_today_returns_201():
+    res = client.post("/reservations", json={**BODY, "date": TODAY.isoformat()})
+    assert res.status_code == 201
+
+
+def test_20_letters_instructor_returns_201():
+    res = client.post("/reservations", json={**BODY, "instructor": "あ" * 20})
+    assert res.status_code == 201
+
+
+def test_too_long_instructor_returns_422():
+    res = client.post("/reservations", json={**BODY, "instructor": "あ" * 21})
+    assert res.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "override",
+    [{"time": "11:00"}, {"date": OTHER_FUTURE_DATE}, {"instructor": "スタッフ２"}],
+)
+def test_different_slot_is_not_duplicate(override):
+    client.post("/reservations", json=BODY)
+    res = client.post("/reservations", json={**BODY, **override})
+    assert res.status_code == 201

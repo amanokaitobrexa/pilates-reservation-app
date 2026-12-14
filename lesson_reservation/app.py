@@ -1,7 +1,8 @@
+import datetime
 import itertools
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pathlib import Path
 from fastapi.responses import FileResponse
 
@@ -17,9 +18,20 @@ class ReservationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=20)
-    instructor: str = Field(min_length=1)
+    instructor: str = Field(min_length=1, max_length=20)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+    @field_validator("date")
+    @classmethod
+    def date_must_be_valid_and_not_past(cls, v: str) -> str:
+        try:
+            d = datetime.date.fromisoformat(v)
+        except ValueError:
+            raise ValueError("存在しない日付です")
+        if d < datetime.date.today():
+            raise ValueError("過去の日付は予約できません")
+        return v
 
 
 @app.post("/reservations", status_code=201)

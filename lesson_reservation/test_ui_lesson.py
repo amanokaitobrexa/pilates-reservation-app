@@ -1,8 +1,13 @@
+from datetime import date, timedelta
+
 import httpx
 import pytest
 from playwright.sync_api import Page, expect
 
 URL = "http://127.0.0.1:8000"
+DATE_1 = (date.today() + timedelta(days=30)).isoformat()
+DATE_2 = (date.today() + timedelta(days=31)).isoformat()
+
 
 
 def clear_all_reservations():
@@ -27,7 +32,7 @@ def test_reserve_duplicate_and_cancel(page: Page):
     # 1. 予約を登録する
     page.fill("#name", "プレイライ太郎")
     page.fill("#instructor", "インストラク太郎")
-    page.fill("#date", "2026-12-12")
+    page.fill("#date", DATE_1)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
 
@@ -53,7 +58,7 @@ def test_name_is_shown_as_text_not_html(page: Page):
 
     page.fill("#name", "<b>危険テスト</b>")
     page.fill("#instructor", "佐藤")
-    page.fill("#date", "2026-12-26")
+    page.fill("#date", DATE_2)
     page.fill("#time", "11:00")
     page.get_by_role("button", name="予約する").click()
 
