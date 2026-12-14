@@ -2,35 +2,292 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <title>予約管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PILATES STUDIO | レッスン予約管理</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --surface: #ffffff;
+      --text: #2f3330;
+      --muted: #76726b;
+      --border: #e5ded4;
+      --sage: #8a9a8c;
+      --sage-dark: #556b5d;
+      --sage-soft: #eef3ef;
+      --danger: #b45348;
+      --danger-soft: #fdf2f0;
+    } 
+    
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: linear-gradient(180deg, #f8f5f0 0%, #f1ece4 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .brand {
+      font-size: 0.78rem;
+      letter-spacing: 0.28em;
+      color: var(--sage);
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      margin: 0;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 8px 0 0;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 30px rgba(47, 51, 48, 0.05);
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      margin: 0 0 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 560px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: #fcfbf9;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--sage);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(107, 130, 115, 0.16);
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 20px;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 999px;
+      background: var(--sage);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .submit-btn:hover {
+      background: var(--sage-dark);
+    }
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+    #message {
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: var(--sage-soft);
+      color: var(--sage-dark);
+    }
+    #message.error {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    #message:empty {
+      display: none;
+    }
+    #list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fcfbf9;
+    }
+    .reservation-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .reservation-slot {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--sage-dark);
+      letter-spacing: 0.04em;
+    }
+    .reservation-detail {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .cancel-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #e6c6c2;
+      background: #ffffff;
+      color: var(--danger);
+      font-size: 0.82rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .cancel-btn:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 16px 0;
+      margin: 0;
+    }
+  </style>
 </head>
 <body>
-  <h1>予約管理</h1>
+  <div class="container">
+    <header>
+      <p class="brand">PILATES STUDIO</p>
+      <h1>レッスン予約管理</h1>
+      <p class="subtitle">心と身体を整えるプライベートセッション</p>
+    </header>
 
-  <h2>新規予約</h2>
-  <form id="form">
-    <input id="name" placeholder="お名前" required />
-    <input id="instructor" placeholder="担当者" required />
-    <input id="date" type="date" required />
-    <input id="time" placeholder="時間（例：10:00）" required />
-    <button type="submit">予約する</button>
-  </form>
-  <p id="message"></p>
+    <section class="card">
+      <h2>新規予約</h2>
+      <form id="form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">お名前</label>
+            <input id="name" placeholder="例：山田 花子" required />
+          </div>
+          <div class="field">
+            <label for="instructor">インストラクター</label>
+            <input id="instructor" placeholder="例：佐藤" required />
+          </div>
+          <div class="field">
+            <label for="date">日付</label>
+            <input id="date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="time">時間（HH:MM）</label>
+            <input id="time" placeholder="例：10:00" required />
+          </div>
+        </div>
+        <button type="submit" class="submit-btn">予約する</button>
+      </form>
+      <p id="message"></p>
+    </section>
 
-  <h2>予約一覧</h2>
-  <ul id="list"></ul>
+    <section class="card">
+      <h2>予約一覧</h2>
+      <ul id="list"></ul>
+      <p id="empty" class="empty-state">現在、予約はありません</p>
+    </section>
+  </div>
 
   <script>
+    function showMessage(text, isError = false) {
+      const msg = document.getElementById("message");
+      msg.textContent = text;
+      msg.className = isError ? "error" : "";
+    }
+
     async function loadList() {
       const res = await fetch("/reservations");
       const items = await res.json();
-      document.getElementById("list").innerHTML = items
-      .map(r => `
-          <li>
-            ${r.date} ${r.time} / ${r.name}（${r.instructor}）
-            <button onclick="cancelReservation(${r.id})">キャンセル</button>
-          </li>`)
-        .join("");
+      const listEl = document.getElementById("list");
+      const emptyEl = document.getElementById("empty");
+
+      emptyEl.style.display = items.length === 0 ? "block" : "none";
+      listEl.replaceChildren();
+
+      for (const r of items) {
+        const li = document.createElement("li");
+
+        const info = document.createElement("div");
+        info.className = "reservation-info";
+
+        const slot = document.createElement("span");
+        slot.className = "reservation-slot";
+        slot.textContent = `${r.date} ${r.time}`;
+
+        const detail = document.createElement("span");
+        detail.className = "reservation-detail";
+        detail.textContent = `${r.name} (担当：${r.instructor})`;
+
+        info.append(slot, detail);
+
+        const btn = document.createElement("button");
+        btn.className = "cancel-btn";
+        btn.textContent ="キャンセル";
+        btn.addEventListener("click", () => cancelReservation(r.id));
+
+        li.append(info, btn);
+        listEl.append(li);
+      }
     }
 
     async function cancelReservation(id) {
@@ -38,8 +295,7 @@
 
         const res = await fetch(`/reservations/${id}`, { method: "DELETE" });
         const data = await res.json();
-        document.getElementById("message").textContent =
-          res.ok ? data.message : data.detail;
+        showMessage(res.ok ? data.message : data.detail, !res.ok);
         loadList();
     }
 
@@ -57,8 +313,10 @@
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      document.getElementById("message").textContent =
-        res.ok ? "予約しました" : data.detail;
+      const errorText = Array.isArray(data.detail)
+        ? "入力形式を確認してください（例：時間は 10:00）"
+        : data.detail;
+      showMessage(res.ok ? "予約しました" : errorText, !res.ok);
       if (res.ok) loadList();
     });
 

@@ -58,7 +58,12 @@ def test_empty_name_returns_422():
     assert res.status_code == 422
 
 
-@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", ""])
+@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", "", "10:00abc"])
 def test_invalid_time_returns_422(invalid_time):
     res = client.post("/reservations", json={**BODY, "time": invalid_time})
     assert res.status_code == 422
+
+def test_too_long_name_returns_422():
+    res = client.post("/reservations", json={**BODY, "name": "あ" * 21})
+    assert res.status_code == 422
+
