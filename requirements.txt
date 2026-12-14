@@ -4,3 +4,4 @@ httpx
 pytest
 pytest-playwright
 pytest-html
+psycopg[binary]

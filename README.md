@@ -24,7 +24,7 @@ API のテストは pytest、画面のテストは Playwright で行い、CI（G
 
 ## 使用技術
 
-Python / FastAPI / Pydantic / pytest / Playwright / HTML・JavaScript / GitHub Actions
+Python / FastAPI / Pydantic / pytest / Playwright / HTML・JavaScript / GitHub Actions / PostgreSQL / psycopg
 
 ## 起動方法
 
@@ -35,9 +35,19 @@ python3 -m pip install -r requirements.txt
 python3 -m playwright install chromium
 ```
 
+PostgreSQL にデータベースとテーブルを作成します。
+
+```bash
+createdb reservations
+createdb reservations_test
+psql "postgresql://postgres:postgres@localhost:5432/reservations" -f lesson_reservation/schema.sql
+psql "postgresql://postgres:postgres@localhost:5432/reservations_test" -f lesson_reservation/schema.sql
+```
+
 サーバーを起動します。
 
 ```bash
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/reservations_test"
 cd lesson_reservation
 python3 -m uvicorn app:app --reload
 ```
@@ -49,6 +59,7 @@ python3 -m uvicorn app:app --reload
 API のテストは、サーバーなしで実行できます。
 
 ```bash
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/reservations_test"
 cd lesson_reservation
 python3 -m pytest test_lesson.py -v
 ```
@@ -77,6 +88,8 @@ CI でも同じレポートを作成し、GitHub の実行結果（Artifacts の
 - **同値分割**：正常な値・異常な値のグループごとに代表値を確認
 - **境界値分析**：名前・担当者の文字数（0 / 1 / 20 / 21 文字）、時刻（00:00 / 23:59 / 24:00）、日付（前日 / 当日）
 - **デシジョンテーブル**：重複判定（担当者・日付・時刻の組み合わせ）
+
+詳しい設計・AI生成テストケースのレビュー記録は [TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md) にまとめています。
 
 ## 開発の進め方
 
