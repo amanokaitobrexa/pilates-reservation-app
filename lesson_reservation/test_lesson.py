@@ -65,7 +65,7 @@ def test_empty_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": ""})
     assert res.status_code == 422
 
-@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", "", "10:00abc"])
+@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", "", "10:00abc", "24:00", "9:00"])
 def test_invalid_time_returns_422(invalid_time):
     res = client.post("/reservations", json={**BODY, "time": invalid_time})
     assert res.status_code == 422
@@ -131,4 +131,32 @@ def test_too_long_instructor_returns_422():
 def test_different_slot_is_not_duplicate(override):
     client.post("/reservations", json=BODY)
     res = client.post("/reservations", json={**BODY, **override})
+    assert res.status_code == 201
+
+
+@pytest.mark.parametrize("malformed_date", ["2026/12/20", "2026-1-1", "", "abc"])
+def test_malformed_date_returns_422(malformed_date):
+    res = client.post("/reservations", json={**BODY, "date": malformed_date})
+    assert res.status_code == 422
+
+
+def test_cancel_twice_returns_404():
+    created = client.post("/reservations", json=BODY).json()
+    client.delete(f"/reservations/{created['id']}")
+    res = client.delete(f"/reservations/{created['id']}")
+    assert res.status_code == 404
+
+
+def test_whitespace_only_instructor_returns_422():
+    res = client.post("/reservations", json={**BODY, "instructor": "   "})
+    assert res.status_code == 422
+
+
+def test_fullwidth_space_only_name_returns_422():
+    res = client.post("/reservations", json={**BODY, "name": "　　"})
+    assert res.status_code == 422
+
+
+def test_1_letter_name_returns_201():
+    res = client.post("/reservations", json={**BODY, "name": "あ"})
     assert res.status_code == 201
