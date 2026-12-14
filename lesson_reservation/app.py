@@ -1,7 +1,7 @@
 import itertools
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pathlib import Path
 from fastapi.responses import FileResponse
 
@@ -14,6 +14,8 @@ id_counter = itertools.count(1)
 
 
 class ReservationCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=20)
     instructor: str = Field(min_length=1)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
