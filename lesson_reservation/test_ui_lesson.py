@@ -27,10 +27,26 @@ def test_reserve_duplicate_and_cancel(page: Page):
 
     # 3. キャンセルボタンを押すと一覧から消えることを確認
     row = page.locator("#list li", has_text="プレイライ太郎")
-    row.page.get_by_role("button", name="キャンセル").click()
+    row.get_by_role("button", name="キャンセル").click()
 
     expect(page.locator("#message")).to_have_text("キャンセルしました")
     expect(page.locator("#list")).not_to_contain_text("プレイライ太郎")
 
+def test_name_is_shown_as_text_not_html(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(URL)
 
+    page.fill("#name", "<b>危険テスト</b>")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", "2026-12-26")
+    page.fill("#time", "11:00")
+    page.get_by_role("button", name="予約する").click()
+
+    row = page.locator("#list li", has_text="危険テスト")
+    # HTML として解釈されず、文字としてそのまま表示されること
+    expect(row.locator("b")).to_have_count(0)
+    expect(row).to_contain_text("<b>危険テスト</b>")
+
+    # 後片付け
+    row.get_by_role("button", name="キャンセル").click()
 
