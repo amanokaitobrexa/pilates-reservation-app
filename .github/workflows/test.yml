@@ -26,11 +26,18 @@ jobs:
 
       - name: Run API tests
         working-directory: lesson_reservation
-        run: python -m pytest test_lesson.py -v
+        run: python -m pytest test_lesson.py -v --html=report-api.html --self-contained-html
 
       - name: Run UI tests
         working-directory: lesson_reservation
         run: |
           python -m uvicorn app:app --host 127.0.0.1 --port 8000 &
           sleep 2
-          python -m pytest test_ui_lesson.py -v
+          python -m pytest test_ui_lesson.py -v --html=report-ui.html --self-contained-html
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: lesson_reservation/report-*.html
