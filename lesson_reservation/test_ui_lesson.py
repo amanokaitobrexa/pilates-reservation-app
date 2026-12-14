@@ -66,3 +66,17 @@ def test_name_is_shown_as_text_not_html(page: Page):
     # HTML として解釈されず、文字としてそのまま表示されること
     expect(row.locator("b")).to_have_count(0)
     expect(row).to_contain_text("<b>危険テスト</b>")
+
+
+def test_past_date_shows_create_error(page: Page):
+    page.goto(URL)
+
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    page.fill("#name", "テスト太郎")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", yesterday)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+
+    expect(page.locator("#message")).to_have_text("過去の日付は予約できません")
+

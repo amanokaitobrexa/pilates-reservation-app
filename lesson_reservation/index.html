@@ -313,14 +313,27 @@
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      const errorText = Array.isArray(data.detail)
-        ? "入力形式を確認してください（例：時間は 10:00）"
-        : data.detail;
+      const errorText = errorTextFrom(data.detail);
       showMessage(res.ok ? "予約しました" : errorText, !res.ok);
       if (res.ok) loadList();
     });
 
     loadList();
+
+    const FIELD_LABELS = { name: "お名前", instructor: "担当者", date: "日付", time: "時刻"}
+
+    function errorTextFrom(detail) {
+      if (!Array.isArray(detail)) return detail;
+      
+      const first = detail[0];
+      // 自分で書いたメッセージ（過去の日付など）は、そのまま表示する
+      if (first.msg.startsWith("Value error, ")) {
+        return first.msg.replace("Value error, ", "");
+      }
+      // それ以外（形式エラーなど）は、項目名で伝える
+      const label = FIELD_LABELS[first.loc[1]] ?? "入力内容";
+      return `${label}の入力形式を確認してください`;
+     }
   </script>
 </body>
 </html>
