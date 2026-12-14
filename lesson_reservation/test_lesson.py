@@ -79,3 +79,6 @@ def test_too_long_name_returns_422():
     res = client.post("/reservations", json={**BODY, "name": "あ" * 21})
     assert res.status_code == 422
 
+def test_whitespace_only_name_returns_422():
+    res = client.post("/reservations", json={**BODY, "name": "   "})
+    assert res.status_code == 422
