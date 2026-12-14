@@ -1,6 +1,21 @@
+import httpx
+import pytest
 from playwright.sync_api import Page, expect
 
-URL = "http://127.0.0.1:8000/"
+URL = "http://127.0.0.1:8000"
+
+
+def clear_all_reservations():
+    res = httpx.get(f"{URL}/reservations")
+    for r in res.json():
+        httpx.delete(f"{URL}/reservations/{r['id']}")
+
+
+@pytest.fixture(autouse=True)
+def cleanup_reserbations():
+    clear_all_reservations()
+    yield
+    clear_all_reservations()
 
 
 def test_reserve_duplicate_and_cancel(page: Page):
@@ -46,7 +61,3 @@ def test_name_is_shown_as_text_not_html(page: Page):
     # HTML として解釈されず、文字としてそのまま表示されること
     expect(row.locator("b")).to_have_count(0)
     expect(row).to_contain_text("<b>危険テスト</b>")
-
-    # 後片付け
-    row.get_by_role("button", name="キャンセル").click()
-
