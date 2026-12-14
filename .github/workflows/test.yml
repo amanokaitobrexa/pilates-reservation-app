@@ -9,6 +9,24 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: reservations_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reservations_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/reservations_test
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -23,6 +41,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
+
+      - name: Create tables
+        working-directory: lesson_reservation
+        run: psql "$DATABASE_URL" -f schema.sql
 
       - name: Run API tests
         working-directory: lesson_reservation

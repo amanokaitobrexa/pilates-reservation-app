@@ -1,3 +1,4 @@
+import itertools
 import pytest
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
@@ -13,8 +14,10 @@ BODY = {"name": "お客様１", "instructor": "スタッフ１", "date": FUTURE_
 
 @pytest.fixture(autouse=True)
 def reset_reservations():
-    lesson.reservations.clear()
-
+    # 本番用の DB を誤って消さないための安全装置
+    assert "test" in lesson.DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
+    with lesson.get_conn() as conn:
+        conn.execute("TRUNCATE reservations RESTART IDENTITY")
 
 def test_create_reservation():
     res = client.post("/reservations", json=BODY)
