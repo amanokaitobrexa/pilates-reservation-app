@@ -16,9 +16,15 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright / Docker / GitHub Actions
 
-## 画面
+## 画面・テスト結果
 
 ![予約画面](docs/screenshot.png)
+
+![API テストレポート（42 件）](docs/test-report-api.png)
+
+![画面テストレポート（7 件）](docs/test-report-ui.png)
+
+![CI の実行結果](docs/ci-passed.png)
 
 ## 機能
 
