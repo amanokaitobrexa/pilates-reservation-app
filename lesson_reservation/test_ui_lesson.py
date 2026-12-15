@@ -80,3 +80,73 @@ def test_past_date_shows_create_error(page: Page):
 
     expect(page.locator("#message")).to_have_text("過去の日付は予約できません")
 
+
+def test_reservation_persists_after_reload(page: Page):
+    page.goto(URL)
+
+    page.fill("#name", "永続化テスト")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+
+    expect(page.locator("#list")).to_contain_text("永続化テスト")
+
+    # ページを再読み込みしても DB から再取得して表示されること
+    page.reload()
+    expect(page.locator("#list")).to_contain_text("永続化テスト")
+
+
+def test_cancel_dismiss_keeps_reservation(page: Page):
+    # confirm ダイアログで「キャンセル」を押す設定
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    page.goto(URL)
+
+    page.fill("#name", "キャンセル太郎")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+
+    row = page.locator("#list li", has_text="キャンセル太郎")
+    row.get_by_role("button", name="キャンセル").click()
+
+    # 削除されずに一覧に残っていること
+    expect(page.locator("#list")).to_contain_text("キャンセル太郎")
+    
+def test_empty_state_toggles_with_reservations(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(URL)
+
+    # 最初は予約0件なので「現在。予約はありません」が表示されていること
+    page.fill("#name", "空状態テスト")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+
+    expect(page.locator("#list")).to_contain_text("空状態テスト")
+    expect(page.locator("#empty")).to_be_hidden()
+
+    # キャンセルして0件に戻ると再び表示されること
+    row = page.locator("#list li", has_text="空状態テスト")
+    row.get_by_role("button", name="キャンセル").click()
+
+    expect(page.locator("#empty")).to_be_visible()
+
+
+def test_invalid_time_shows_error_message(page: Page):
+    page.goto(URL)
+
+    page.fill("#name", "時刻エラーテスト")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "25:00")
+    page.get_by_role("button", name="予約する").click()
+
+    # サーバーの 422 エラーが、画面向けの日本語メッセージに変換されて表示されること
+    expect(page.locator("#message")).to_have_text("時刻の入力形式を確認してください")
+    # エラー用のスタイル（error クラス）が付いていること
+    expect(page.locator("#message")).to_have_class("error")
+    # 予約は作られず、一覧は空のままであること
+    expect(page.locator("#empty")).to_be_visible()
