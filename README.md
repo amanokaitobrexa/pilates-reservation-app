@@ -54,6 +54,27 @@ python3 -m uvicorn app:app --reload
 
 ブラウザで `http://127.0.0.1:8000/` を開きます。
 
+
+### Docker で起動する
+
+Docker が使える環境なら、次のコマンドでアプリと PostgreSQL をまとめて起動できます
+
+```bash
+docker compose up --build
+
+ポート `5433` は、ローカルにインストールした PostgreSQL(`5432`)と衝突しないように分けています。
+
+---
+
+### 追記をブランチで PR にする(ターミナル)
+
+```zsh
+cd /Users/amanokaito/env/python_practice/python_practice
+git switch main
+git pull
+git switch -c feature/docker
+
+
 ## テストの実行
 
 API のテストは、サーバーなしで実行できます。
