@@ -1,6 +1,6 @@
 # ピラティススタジオ向け予約管理アプリ
 
-[![Run Tests](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml/badge.svg)](https://github.com/amanokaitobrexa/python_practice/actions/workflows/test.yml)
+[![Run Tests](https://github.com/amanokaitobrexa/pilates-reservation-app/actions/workflows/test.yml/badge.svg)](https://github.com/amanokaitobrexa/pilates-reservation-app/actions/workflows/test.yml)
 
 FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest、画面は Playwright でテストし、GitHub Actions で PR ごとに自動実行しています。Docker Compose を使えば、`docker compose up --build` の 1 コマンドで起動できます。
 
@@ -16,9 +16,15 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright / Docker / GitHub Actions
 
-## 画面
+## 画面・テスト結果
 
 ![予約画面](docs/screenshot.png)
+
+![API テストレポート（42 件）](docs/test-report-api.png)
+
+![画面テストレポート（7 件）](docs/test-report-ui.png)
+
+![CI の実行結果](docs/ci-passed.png)
 
 ## 機能
 
