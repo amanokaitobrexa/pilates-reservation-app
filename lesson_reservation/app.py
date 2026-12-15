@@ -1,3 +1,4 @@
+import calendar
 import datetime
 import os
 import psycopg
@@ -84,3 +85,43 @@ DATABASE_URL = os.environ.get(
 
 def get_conn():
     return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+
+
+TIME_SLOTS = [
+    "09:00", "10:00", "11:00", "12:00", "13:00", "14:00",
+    "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", 
+]
+
+
+@app.get("/availability")
+def get_availability(instructor: str, month: str):
+    # month は "YYYY-MM" 形式を想定
+    try:
+        year, mon = map(int, month.split("-"))
+        last_day = calendar.monthrange(year, mon)[1]
+    except (ValueError, IndexError):
+        raise HTTPException(status_code=422, detail="月は YYYY-MM 形式で指定してください")
+
+    start_date = f"{year:04d}-{mon:02d}-01"
+    end_date = f"{year:04d}-{mon:02d}-{last_day:02d}"
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT date::text, time
+            FROM reservations
+            WHERE instructor = %s AND date BETWEEN %s AND %s
+            """,
+            (instructor.strip(), start_date, end_date),
+        ).fetchall()
+
+    booked_by_date: dict[str, list[str]] = {}
+    for row in rows:
+        booked_by_date.setdefault(row["date"], []).append(row["time"])
+
+    return {
+        "month": month,
+        "instructor": instructor.strip(),
+        "slots": TIME_SLOTS,
+        "booked": booked_by_date
+    }
