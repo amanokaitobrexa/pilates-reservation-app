@@ -7,7 +7,7 @@ from playwright.sync_api import Page, expect
 URL = "http://127.0.0.1:8000"
 DATE_1 = (date.today() + timedelta(days=30)).isoformat()
 DATE_2 = (date.today() + timedelta(days=31)).isoformat()
-
+TODAY = date.today().isoformat()
 
 
 def clear_all_reservations():
@@ -150,3 +150,40 @@ def test_invalid_time_shows_error_message(page: Page):
     expect(page.locator("#message")).to_have_class("error")
     # 予約は作られず、一覧は空のままであること
     expect(page.locator("#empty")).to_be_visible()
+
+
+def test_calendar_day_click_shows_slots(page: Page):
+    page.goto(URL)
+
+    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+
+    expect(page.locator("#slot-title")).to_contain_text(TODAY)
+    expect(page.locator("#slot-list .slot-btn")).to_have_count(12)
+
+
+def test_calendar_slot_click_autofills_form(page: Page):
+    page.goto(URL)
+
+    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+    page.locator("#slot-list .slot-btn", has_text="10:00").click()
+
+    expect(page.locator("#instructor")).to_have_value("佐藤")
+    expect(page.locator("#date")).to_have_value(TODAY)
+    expect(page.locator("#time")).to_have_value("10:00")
+    expect(page.locator("#name")).to_be_focused()
+
+
+def test_booked_slot_is_disabled_in_calendar(page: Page):
+    page.goto(URL)
+
+    page.fill("#name", "カレンダー太郎")
+    page.fill("#instructor", "佐藤")
+    page.fill("#date", TODAY)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#message")).to_have_text("予約しました")
+
+    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+    
+    expect(page.locator("#slot-list .slot-btn", has_text="10:00")).to_be_disabled()
+    expect(page.locator("#slot-list .slot-btn", has_text="11:00")).to_be_enabled()

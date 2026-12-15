@@ -163,3 +163,29 @@ def test_fullwidth_space_only_name_returns_422():
 def test_1_letter_name_returns_201():
     res = client.post("/reservations", json={**BODY, "name": "あ"})
     assert res.status_code == 201
+
+
+def test_availability_returns_booked_slots():
+    client.post("/reservations", json=BODY)
+    month = FUTURE_DATE[:7]  # "YYYY-MM"
+    res = client.get(f"/availability?instructor={BODY['instructor']}&month={month}")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["month"] == month
+    assert data["instructor"] == BODY["instructor"]
+    assert "10:00" in data["slots"]
+    assert data["booked"][FUTURE_DATE] == ["10:00"]
+
+
+def test_availability_filters_by_instructor():
+    client.post("/reservations", json=BODY)
+    month = FUTURE_DATE[:7]
+    res = client.get(f"/availability?instructor=別の担当者&month={month}")
+    assert res.status_code == 200
+    assert res.json()["booked"] == {}
+
+
+@pytest.mark.parametrize("bad_month", ["2026-13", "2026/12", "abc", ""])
+def test_availability_invalid_month_returns_422(bad_month):
+    res = client.get(f"/availability?instructor=スタッフ１&month={bad_month}")
+    assert res.status_code == 422

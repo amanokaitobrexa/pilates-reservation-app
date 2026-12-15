@@ -205,6 +205,126 @@
       padding: 16px 0;
       margin: 0;
     }
+
+    .cal-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cal-nav button {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .cal-nav button:hover {
+      background: var(--sage-soft);
+    }
+    .cal-month-label {
+      font-weight: 600;
+      min-width: 96px;
+      text-align: center;
+    }
+    .cal-instructor-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .cal-instructor-wrap input {
+      width: 140px;
+      padding: 7px 10px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-weekday {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .cal-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 8px 4px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fcfbf9;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .cal-day:hover:not(:disabled) {
+      border-color: var(--sage);
+      background: var(--sage-soft);
+    }
+    .cal-day.selected {
+      border-color: var(--sage-dark);
+      background: var(--sage-soft);
+      font-weight: 600;
+    }
+    .cal-day:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .cal-mark {
+      font-size: 0.75rem;
+      color: var(--sage-dark);
+    }
+    .cal-mark.full {
+      color: var(--danger);
+    }
+    .slot-panel {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .slot-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0 0 10px;
+    }
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 8px;
+    }
+    .slot-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--sage);
+      background: #ffffff;
+      color: var(--sage-dark);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .slot-btn:hover:not(:disabled) {
+      background: var(--sage);
+      color: #ffffff;
+    }
+    .slot-btn:disabled {
+      border-color: var(--border);
+      background: #f4f1ec;
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
   </style>
 </head>
 <body>
@@ -214,6 +334,26 @@
       <h1>レッスン予約管理</h1>
       <p class="subtitle">心と身体を整えるプライベートセッション</p>
     </header>
+
+    <section class="card" id="calendar-section">
+      <h2>空き状況カレンダー</h2>
+      <div class="cal-controls">
+        <div class="cal-nav">
+          <button type="button" id="prev-month">前月</button>
+          <span id="cal-month-label" class="cal-month-label"></span>
+          <button type="button" id="next-month">翌月</button>
+        </div>
+        <div class="cal-instructor-wrap">
+          <label for="cal-instructor">担当</label>
+          <input id="cal-instructor" value="佐藤" />
+        </div>
+      </div>
+      <div id="calendar-grid" class="cal-grid"></div>
+      <div id="slot-panel" class="slot-panel">
+        <p id="slot-title" class="slot-title">日付を選択すると空き時間帯を表示します</p>
+        <div id="slot-list" class="slot-grid"></div>
+      </div>
+    </section>
 
     <section class="card">
       <h2>新規予約</h2>
@@ -297,6 +437,7 @@
         const data = await res.json();
         showMessage(res.ok ? data.message : data.detail, !res.ok);
         loadList();
+        loadCalendar();
     }
 
     document.getElementById("form").addEventListener("submit", async (e) => {
@@ -316,6 +457,7 @@
       const errorText = errorTextFrom(data.detail);
       showMessage(res.ok ? "予約しました" : errorText, !res.ok);
       if (res.ok) loadList();
+      loadCalendar();
     });
 
     loadList();
@@ -334,6 +476,127 @@
       const label = FIELD_LABELS[first.loc[1]] ?? "入力内容";
       return `${label}の入力形式を確認してください`;
      }
+
+     let calYear = new Date().getFullYear();
+     let calMonth = new Date().getMonth() + 1; // 1~12
+     let selectedDate = null;
+     let lastAvailability = null;
+
+     function formatMonth(y, m) {
+       return `${y}-${String(m).padStart(2, "0")}`;
+     }
+
+     function todayISO() {
+       const d = new Date();
+       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+     }
+
+     async function loadCalendar() {
+       const instructor = document.getElementById("cal-instructor").value.trim();
+       const monthStr = formatMonth(calYear, calMonth);
+       document.getElementById("cal-month-label").textContent = `${calYear}年${calMonth}月`;
+
+       const res = await fetch(
+         `/availability?instructor=${encodeURIComponent(instructor)}&month=${monthStr}`
+       );
+       if (!res.ok) return;
+       lastAvailability = await res.json();
+       renderCalendar();
+       if (selectedDate && selectedDate.startsWith(monthStr)) {
+         renderSlots(selectedDate);
+       } else {
+         document.getElementById("slot-title").textContent = "日付を選択すると空き時間帯を表示します";
+         document.getElementById("slot-list").replaceChildren();
+       }
+     }
+
+     function renderCalendar() {
+       const grid = document.getElementById("calendar-grid");
+       grid.replaceChildren();
+
+       for (const w of ["日", "月", "火", "水", "木", "金", "土"]) {
+         const el = document.createElement("div");
+         el.className = "cal-weekday";
+         el.textContent = w;
+         grid.append(el);
+       }
+
+       const firstWeekday = new Date(calYear, calMonth - 1, 1).getDay();
+       const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+       const today = todayISO();
+       const totalSlots = lastAvailability.slots.length;
+
+       for (let i = 0; i < firstWeekday; i++) {
+         grid.append(document.createElement("div"));
+       }
+
+       for (let day = 1; day <= daysInMonth; day++) {
+         const dateStr = `${formatMonth(calYear, calMonth)}-${String(day).padStart(2, "0")}`;
+         const booked = lastAvailability.booked[dateStr]  ?? [];
+         const remaining = totalSlots - booked.length;
+         const isPast = dateStr < today;
+
+         const btn = document.createElement("button");
+         btn.type = "button";
+         btn.className = "cal-day" + (dateStr === selectedDate ? " selected" : "");
+         btn.dataset.date = dateStr;
+         btn.disabled = isPast;
+
+         const num = document.createElement("span");
+         num.textContent = String(day);
+
+         const mark = document.createElement("span");
+         mark.className = "cal-mark" + (!isPast && remaining === 0 ? " full" : "");
+         mark.textContent = isPast ? "-" : remaining === 0 ? "×" : remaining <= 3 ? "△" : "○";
+
+         btn.append(num, mark);
+         btn.addEventListener("click", () => {
+           selectedDate = dateStr;
+           renderCalendar();
+           renderSlots(dateStr);
+        });
+        grid.append(btn);
+      }
+    }
+
+    function renderSlots(dateStr) {
+      const instructor = document.getElementById("cal-instructor").value.trim();
+      const booked = new Set(lastAvailability.booked[dateStr] ?? []);
+      document.getElementById("slot-title").textContent = `${dateStr} (担当：${instructor}) の空き時間`;
+
+      const list = document.getElementById("slot-list");
+      list.replaceChildren();
+
+      for (const time of lastAvailability.slots) {
+        const isBooked = booked.has(time);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-btn";
+        btn.disabled = isBooked;
+        btn.textContent = `${time} ${isBooked ? "×" : "○"}`;
+        btn.addEventListener("click", () => {
+          document.getElementById("instructor").value = instructor;
+          document.getElementById("date").value = dateStr;
+          document.getElementById("time").value = time;
+          document.getElementById("name").focus();          
+        });
+        list.append(btn);
+      }
+    }
+
+    document.getElementById("prev-month").addEventListener("click", () => {
+      calMonth--;
+      if (calMonth < 1) { calMonth = 12; calYear--; }
+      loadCalendar();
+    });
+    document.getElementById("next-month").addEventListener("click", () => {
+      calMonth++;
+      if (calMonth > 12) { calMonth = 1; calYear++; }
+      loadCalendar();
+    });
+    document.getElementById("cal-instructor").addEventListener("change", loadCalendar);
+
+    loadCalendar();
   </script>
 </body>
 </html>
