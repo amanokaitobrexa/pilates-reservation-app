@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PILATES STUDIO | 講師用 予約一覧</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        background: #f6f3ee;
+        color: #2f3330;
+        margin: 0;
+        padding: 40px 20px;
+      }
+      .container { max-width: 760px; margin: 0 auto; }
+      h1 { font-size: 1.5rem; font-weight: 500; }
+      .card {
+        background: #ffffff;
+        border: 1px solid #e5ded4;
+        border-radius: 16px;
+        padding: 24px;
+      }
+      .row { display: flex; gap: 8px; align-items: center; }
+      input {
+        flex: 1;
+        padding: 10px 12px;
+        border: 1px solid #e5ded4;
+        border-radius: 10px;
+        font-size: 0.95rem;
+      }
+      button {
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid #b45348;
+        background: #ffffff;
+        color: #b45348;
+        cursor: pointer;
+      }
+      button.primary { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
+      table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.92rem; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5ded4; }
+      #message { margin: 12px 0 0; color: #556b5d; }
+      #message.error { color: #b45348; }
+      #empty { color: #76726b; text-align: center; }
+    </style>
+</head>
+<body>
+  <div class="container">
+    <h1>講師用 予約一覧</h1>
+    <div class="card">
+      <div class="row">
+        <input id="password" type="password" placeholder="講師用パスワード" />
+        <button id="login-btn" class="primary" type="button">表示する</button>
+      </div>
+      <p id="message"></p>
+      <table>
+        <thead>
+          <tr><th>日付</th><th>時間</th><th>担当</th><th>お客様</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" style="display: none;">予約はありません</p>
+    </div>
+  </div>
+
+  <script>
+    let adminPassword = "";
+
+    function showMessage(text, isError = false) {
+      const msg = document.getElementById("message");
+      msg.textContent = text;
+      msg.className = isError ? "error" : "";
+    }
+
+    async function loadAll() {
+      const res = await fetch("/admin/reservations", {
+        headers: { "X-Admin-Password": adminPassword },
+      });
+      if (!res.ok) {
+        showMessage("パスワードが違います", true);
+        return;
+      }
+      const items = await res.json();
+      const tbody = document.getElementById("rows");
+      tbody.replaceChildren();
+      document.getElementById("empty").style.display = items.length === 0 ? "block" : "none";
+
+      for (const r of items) {
+        const tr = document.createElement("tr");
+        for (const value of [r.date, r.time, r.instructor, r.name]) {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.append(td);
+        }
+        const actionTd = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.textContent = "キャンセル";
+        btn.addEventListener("click", () => cancelAny(r.id));
+        actionTd.append(btn);
+        tr.append(actionTd);
+        tbody.append(tr);
+      }
+    }
+
+    async function cancelAny(id) {
+      if (!confirm("この予約をキャンセルしますか？")) return;
+      const res = await fetch(`/reservations/${id}`, {
+        method: "DELETE",
+        headers: { "X-Admin-Password": adminPassword },
+      });
+      const data = await res.json();
+      showMessage(res.ok ? data.message : data.detail, !res.ok);
+      loadAll();
+    }
+
+    document.getElementById("login-btn").addEventListener("click", () => {
+      adminPassword = document.getElementById("password").value;
+      loadAll();
+    });
+  </script>
+</body>
+</html>
