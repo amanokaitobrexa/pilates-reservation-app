@@ -1,19 +1,23 @@
+import os
 from datetime import date, timedelta
 
 import httpx
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 URL = "http://127.0.0.1:8000"
 DATE_1 = (date.today() + timedelta(days=30)).isoformat()
 DATE_2 = (date.today() + timedelta(days=31)).isoformat()
 TODAY = date.today().isoformat()
 
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin-dev")
+ADMIN_HEADERS = {"X-Admin-Password": ADMIN_PASSWORD}
+
 
 def clear_all_reservations():
-    res = httpx.get(f"{URL}/reservations")
+    res = httpx.get(f"{URL}/admin/reservations", headers=ADMIN_HEADERS)
     for r in res.json():
-        httpx.delete(f"{URL}/reservations/{r['id']}")
+        httpx.delete(f"{URL}/reservations/{r['id']}", headers=ADMIN_HEADERS)
 
 
 @pytest.fixture(autouse=True)
@@ -194,3 +198,65 @@ def test_list_instructor_dropdown_10_options(page: Page):
 
     expect(page.locator("#cal-instructor option")).to_have_count(10)
     expect(page.locator("#instructor option")).to_have_count(10)
+
+
+def test_other_browser_cannot_see_my_reservation(page: Page, browser: Browser):
+    page.goto(URL)
+    page.fill("#name", "自分だけ太郎")
+    page.select_option("#instructor", "Ichikawa")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#list")).to_contain_text("自分だけ太郎")
+
+    # 別のブラウザ(保存領域が別)で開くと、予約は見えない
+    other = browser.new_context()
+    other_page = other.new_page()
+    other_page.goto(URL)
+    expect(other_page.locator("#list li")).to_have_count(0)
+    other.close()
+
+
+def test_admin_page_shows_all_reservations(page: Page, browser: Browser):
+    page.goto(URL)
+    page.fill("#name", "講師に見える太郎")
+    page.select_option("#instructor", "Ichikawa")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#list")).to_contain_text("講師に見える太郎")
+
+    other = browser.new_context()
+    admin = other.new_page()
+    admin.goto(f"{URL}/admin")
+    admin.fill("#password", ADMIN_PASSWORD)
+    admin.get_by_role("button", name="表示する").click()
+    expect(admin.locator("#rows")).to_contain_text("講師に見える太郎")
+    other.close()
+
+
+def test_admin_cancel_removes_from_customer_list(page: Page, browser: Browser):
+    page.goto(URL)
+    page.fill("#name", "講師がキャンセル")
+    page.select_option("#instructor", "Ichikawa")
+    page.fill("#date", DATE_1)
+    page.fill("#time", "10:00")
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#list")).to_contain_text("講師がキャンセル")
+
+    # 講師画面からキャンセルする
+    other = browser.new_context()
+    admin = other.new_page()
+    admin.on("dialog", lambda dialog: dialog.accept())
+    admin.goto(f"{URL}/admin")
+    admin.fill("#password", ADMIN_PASSWORD)
+    admin.get_by_role("button", name="表示する").click()
+    expect(admin.locator("#rows")).to_contain_text("講師がキャンセル")
+    admin.locator("#rows tr", has_text="講師がキャンセル").get_by_role("button", name="キャンセル").click()
+    expect(admin.locator("#message")).to_contain_text("キャンセルしました")
+    other.close()
+
+    # 予約者の画面を再読み込みすると、一覧から消えている
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("#list")).not_to_contain_text("講師がキャンセル")

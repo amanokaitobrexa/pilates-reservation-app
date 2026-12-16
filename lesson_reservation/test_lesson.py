@@ -32,13 +32,14 @@ def test_duplicate_slot_returns_409():
 
 def test_cancel_frees_slot():
     created = client.post("/reservations", json=BODY).json()
-    assert client.delete(f"/reservations/{created['id']}").status_code == 200
+    headers = {"X-Reservation-Token": created["token"]}
+    assert client.delete(f"/reservations/{created['id']}", headers=headers).status_code == 200
     assert client.post("/reservations", json=BODY).status_code == 201
 
 
 def test_list_reservations():
-    client.post("/reservations", json=BODY)
-    res = client.get("/reservations")
+    created = client.post("/reservations", json=BODY).json()
+    res = client.get("/reservations", headers={"X-Reservation-Token": created["token"]})
     assert res.status_code == 200
     assert len(res.json()) == 1
 
@@ -140,8 +141,9 @@ def test_malformed_date_returns_422(malformed_date):
 
 def test_cancel_twice_returns_404():
     created = client.post("/reservations", json=BODY).json()
-    client.delete(f"/reservations/{created['id']}")
-    res = client.delete(f"/reservations/{created['id']}")
+    headers = {"X-Reservation-Token": created["token"]}
+    client.delete(f"/reservations/{created['id']}", headers=headers)
+    res = client.delete(f"/reservations/{created['id']}", headers=headers)
     assert res.status_code == 404
 
 
@@ -195,4 +197,64 @@ def test_list_instructors():
 def test_unregisted_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": "存在しない人"})
     assert res.status_code == 422
+
+
+ADMIN_HEADERS = {"X-Admin-Password": lesson.ADMIN_PASSWORD}
+
+
+def test_create_returns_token():
+    res = client.post("/reservations", json=BODY)
+    assert res.status_code == 201
+    assert len(res.json()["token"]) > 0
+
+
+def test_other_user_cannot_see_reservation():
+    client.post("/reservations", json=BODY)
+    res = client.get("/reservations", headers={"X-Reservation-Token": "other-user-token"})
+    assert res.status_code == 200
+    assert res.json() == []
+
+
+def test_other_user_cannot_cancel():
+    created = client.post("/reservations", json=BODY).json()
+    res = client.delete(
+        f"/reservations/{created['id']}",
+        headers={"X-Reservation-Token": "other-user-token"}
+    )
+    assert res.status_code == 404
+    # 予約は残っていること
+    mine = client.get("/reservations", headers={"X-Reservation-Token": created["token"]}).json()
+    assert len(mine) == 1
+
+
+def test_admin_can_cancel_any_reservation():
+    created = client.post("/reservations", json=BODY).json()
+    res = client.delete(f"/reservations/{created['id']}", headers=ADMIN_HEADERS)
+    assert res.status_code == 200
+
+
+def test_wrong_admin_password_cannot_cancel():
+    created = client.post("/reservations", json=BODY).json()
+    res = client.delete(
+        f"/reservations/{created['id']}",
+        headers={"X-Admin-Password": "wrong"},
+    )
+    assert res.status_code == 404
+
+
+def test_admin_list_requires_password():
+    client.post("/reservations", json=BODY)
+    assert client.get("/admin/reservations").status_code == 401
+    assert client.get("/admin/reservations", headers={"X-Admin-Password": "wrong"}).status_code == 401
+
+
+def test_admin_list_returns_all_reservations():
+    client.post("/reservations", json=BODY)
+    client.post("/reservations", json={**BODY, "instructor": "Ninomiya"})
+    res = client.get("/admin/reservations", headers=ADMIN_HEADERS)
+    assert res.status_code == 200
+    assert len(res.json()) == 2
     
+    assert "token" not in res.json()[0]
+
+ 

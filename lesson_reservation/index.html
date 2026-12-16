@@ -415,9 +415,33 @@
       msg.className = isError ? "error" : "";
     }
 
+    function loadSaved() {
+      return JSON.parse(localStorage.getItem("myReservations") || "[]");
+    }
+
+    function saveAll(items) {
+      localStorage.setItem("myReservations", JSON.stringify(items));
+    }
+
     async function loadList() {
-      const res = await fetch("/reservations");
-      const items = await res.json();
+      // この端末で予約したものだけ、保存しているトークンで取得する
+      const saved = loadSaved();
+      const items = [];
+      const alive = [];
+      for (const s of saved) {
+        const res = await fetch("/reservations", {
+          headers: { "X-Reservation-Token": s.token },
+        });
+        const found = await res.json();
+        const mine = found.find((r) => r.id === s.id);
+        if (mine) {
+          items.push(mine);
+          alive.push(s);
+        }
+      }
+      // 講師がキャンセルした予約などは、保存から消す
+      saveAll(alive);
+
       const listEl = document.getElementById("list");
       const emptyEl = document.getElementById("empty");
 
@@ -453,8 +477,16 @@
     async function cancelReservation(id) {
         if (!confirm("この予約をキャンセルしますか？")) return;
 
-        const res = await fetch(`/reservations/${id}`, { method: "DELETE" });
+        const target = loadSaved().find((s) => s.id === id);
+        if (!target) return;
+
+        const res = await fetch(`/reservations/${id}`, {
+          method: "DELETE",
+          headers: { "X-Reservation-Token": target.token },
+        });
         const data = await res.json();
+        if (res.ok) saveAll(loadSaved().filter((s) => s.id !== id));
+
         showMessage(res.ok ? data.message : data.detail, !res.ok);
         loadList();
         loadCalendar();
@@ -476,7 +508,10 @@
       const data = await res.json();
       const errorText = errorTextFrom(data.detail);
       showMessage(res.ok ? "予約しました" : errorText, !res.ok);
-      if (res.ok) loadList();
+      if (res.ok) {
+        saveAll([...loadSaved(), { id: data.id, token: data.token }]);
+        loadList();
+      }
       loadCalendar();
     });
 

@@ -1,10 +1,11 @@
+import secrets
 import calendar
 import datetime
 import os
 import psycopg
 
 from psycopg.rows import dict_row
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pathlib import Path
 from fastapi.responses import FileResponse
@@ -53,17 +54,26 @@ class ReservationCreate(BaseModel):
         return v
 
 
+def is_admin(password: str | None) -> bool:
+    # 文字列を比較するときは、タイミング攻撃を防ぐために　 compare_digest を使う
+    return password is not None and secrets.compare_digest(
+        password.encode(), ADMIN_PASSWORD.encode()
+    )
+
+
 @app.post("/reservations", status_code=201)
 def create_reservation(data: ReservationCreate):
-    try:
+    # 予約者ごとの合言葉（ブラウザに保存してもらう）を発行する
+    token = secrets.token_urlsafe(32)
+    try: 
         with get_conn() as conn:
             row = conn.execute(
                 """
-                INSERT INTO reservations (name, instructor, date, time)
-                VALUES (%s, %s, %s, %s)
-                RETURNING id, name, instructor, date::text, time
+                INSERT INTO reservations (name, instructor, date, time, token)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id, name, instructor, date::text, time, token
                 """,
-                (data.name, data.instructor, data.date, data.time),
+                (data.name, data.instructor, data.date, data.time, token),
             ).fetchone()
     except psycopg.errors.UniqueViolation:
         raise HTTPException(status_code=409, detail="この枠はすでに予約済みです")
@@ -72,22 +82,66 @@ def create_reservation(data: ReservationCreate):
 
 
 @app.delete("/reservations/{reservation_id}")
-def cancel_reservation(reservation_id: int):
+def cancel_reservation(
+    reservation_id: int, 
+    x_reservation_token: str | None = Header(default=None),
+    x_admin_password: str | None = Header(default=None),
+):
     with get_conn() as conn:
-        cur = conn.execute(
-            "DELETE FROM reservations WHERE id = %s",
-            (reservation_id,),
-        )
+        if is_admin(x_admin_password):
+            # 講師は全件キャンセルできる
+            cur = conn.execute(
+                "DELETE FROM reservations WHERE id = %s",
+                (reservation_id,),
+            )
+        elif x_reservation_token:
+            # 予約者は、自分の予約だけキャンセルできる
+            cur = conn.execute(
+                "DELETE FROM reservations WHERE id = %s AND token = %s",
+                (reservation_id, x_reservation_token),
+            )
+        else:
+            raise HTTPException(status_code=404, detail="予約が見つかりません")
+
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="予約が見つかりません")
 
     return {"message": "キャンセルしました"}
 
+
 @app.get("/reservations")
-def list_reservations():
+def list_reservations(x_reservation_token: str | None = Header(default=None)):
+    # 自分の合言葉に一致する予約だけを通す(token 辞退は返さない)
+    if not x_reservation_token:
+        return []
     with get_conn() as conn:
         return conn.execute(
-            "SELECT id, name, instructor, date::text, time FROM reservations ORDER BY id"
+            """
+            SELECT id, name, instructor, date::text, time
+            FROM reservations
+            WHERE token = %s
+            ORDER BY id
+            """,
+            (x_reservation_token,),
+        ).fetchall()
+
+
+@app.get("/admin")
+def admin_page():
+    return FileResponse(BASE_DIR / "admin.html")
+
+
+@app.get("/admin/reservations")
+def admin_list_reservations(x_admin_password: str | None = Header(default=None)):
+    if not is_admin(x_admin_password):
+        raise HTTPException(status_code=401, detail="パスワードが違います")
+    with get_conn() as conn:
+        return conn.execute(
+            """
+            SELECT id, name, instructor, date::text, time
+            FROM reservations
+            ORDER BY date, time
+            """
         ).fetchall()
 
 
@@ -98,7 +152,7 @@ def index():
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL",
-    "postgresq://postgres:postgres@localhost:5432/reservations",
+    "postgresql://postgres:postgres@localhost:5432/reservations",
 )
 
 
@@ -149,3 +203,7 @@ def get_availability(instructor: str, month: str):
 @app.get("/instructors")
 def list_instructors():
     return {"instructors": INSTRUCTORS}
+
+
+# 講師画面のパスワード(本番では環境変数で必ず変更する)
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin-dev")
