@@ -13,6 +13,19 @@ BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
 
+INSTRUCTORS = [
+    "Ichikawa",
+    "Ninomiya",
+    "Miki",
+    "Yotsuya",
+    "Gojo",
+    "Roppongi",
+    "Nanase",
+    "Yagi",
+    "Kujou",
+    "Jumonji"
+]
+
 
 class ReservationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -31,6 +44,12 @@ class ReservationCreate(BaseModel):
             raise ValueError("存在しない日付です")
         if d < datetime.date.today():
             raise ValueError("過去の日付は予約できません")
+        return v
+    @field_validator("instructor")
+    @classmethod
+    def instructor_must_be_valid(cls, v: str) -> str:
+        if v not in INSTRUCTORS:
+            raise ValueError("登録されていないインストラクターです")
         return v
 
 
@@ -125,3 +144,8 @@ def get_availability(instructor: str, month: str):
         "slots": TIME_SLOTS,
         "booked": booked_by_date
     }
+
+
+@app.get("/instructors")
+def list_instructors():
+    return {"instructors": INSTRUCTORS}
