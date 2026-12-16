@@ -31,7 +31,7 @@ def test_reserve_duplicate_and_cancel(page: Page):
 
     # 1. 予約を登録する
     page.fill("#name", "プレイライ太郎")
-    page.fill("#instructor", "インストラク太郎")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_1)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
@@ -57,7 +57,7 @@ def test_name_is_shown_as_text_not_html(page: Page):
     page.goto(URL)
 
     page.fill("#name", "<b>危険テスト</b>")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_2)
     page.fill("#time", "11:00")
     page.get_by_role("button", name="予約する").click()
@@ -73,7 +73,7 @@ def test_past_date_shows_create_error(page: Page):
 
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     page.fill("#name", "テスト太郎")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", yesterday)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
@@ -85,7 +85,7 @@ def test_reservation_persists_after_reload(page: Page):
     page.goto(URL)
 
     page.fill("#name", "永続化テスト")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_1)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
@@ -103,7 +103,7 @@ def test_cancel_dismiss_keeps_reservation(page: Page):
     page.goto(URL)
 
     page.fill("#name", "キャンセル太郎")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_1)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
@@ -120,7 +120,7 @@ def test_empty_state_toggles_with_reservations(page: Page):
 
     # 最初は予約0件なので「現在。予約はありません」が表示されていること
     page.fill("#name", "空状態テスト")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_1)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
@@ -139,7 +139,7 @@ def test_invalid_time_shows_error_message(page: Page):
     page.goto(URL)
 
     page.fill("#name", "時刻エラーテスト")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", DATE_1)
     page.fill("#time", "25:00")
     page.get_by_role("button", name="予約する").click()
@@ -167,7 +167,7 @@ def test_calendar_slot_click_autofills_form(page: Page):
     page.locator(f'.cal-day[data-date="{TODAY}"]').click()
     page.locator("#slot-list .slot-btn", has_text="10:00").click()
 
-    expect(page.locator("#instructor")).to_have_value("佐藤")
+    expect(page.locator("#instructor")).to_have_value("Ichikawa")
     expect(page.locator("#date")).to_have_value(TODAY)
     expect(page.locator("#time")).to_have_value("10:00")
     expect(page.locator("#name")).to_be_focused()
@@ -177,13 +177,20 @@ def test_booked_slot_is_disabled_in_calendar(page: Page):
     page.goto(URL)
 
     page.fill("#name", "カレンダー太郎")
-    page.fill("#instructor", "佐藤")
+    page.select_option("#instructor", "Ichikawa")
     page.fill("#date", TODAY)
     page.fill("#time", "10:00")
     page.get_by_role("button", name="予約する").click()
     expect(page.locator("#message")).to_have_text("予約しました")
 
     page.locator(f'.cal-day[data-date="{TODAY}"]').click()
-    
+
     expect(page.locator("#slot-list .slot-btn", has_text="10:00")).to_be_disabled()
     expect(page.locator("#slot-list .slot-btn", has_text="11:00")).to_be_enabled()
+
+
+def test_list_instructor_dropdown_10_options(page: Page):
+    page.goto(URL)
+
+    expect(page.locator("#cal-instructor option")).to_have_count(10)
+    expect(page.locator("#instructor option")).to_have_count(10)

@@ -324,6 +324,26 @@
       color: var(--muted);
       cursor: not-allowed;
     }
+    select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background-color: "fcfbf9;"
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2376726b' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      cursor: pointer;
+    }
+    .cal-instructor-wrap select {
+      width: 140px;
+      padding: 7px 10px;
+      background-position: right 10px center;
+    }
 
   </style>
 </head>
@@ -345,7 +365,7 @@
         </div>
         <div class="cal-instructor-wrap">
           <label for="cal-instructor">担当</label>
-          <input id="cal-instructor" value="佐藤" />
+          <select id="cal-instructor"></select>
         </div>
       </div>
       <div id="calendar-grid" class="cal-grid"></div>
@@ -365,7 +385,7 @@
           </div>
           <div class="field">
             <label for="instructor">インストラクター</label>
-            <input id="instructor" placeholder="例：佐藤" required />
+            <select id="instructor" required></select>
           </div>
           <div class="field">
             <label for="date">日付</label>
@@ -596,7 +616,26 @@
     });
     document.getElementById("cal-instructor").addEventListener("change", loadCalendar);
 
-    loadCalendar();
+    loadInstructors();
+
+    async function loadInstructors() {
+      const res = await fetch("/instructors");
+      const { instructors } = await res.json();
+
+      for (const id of ["cal-instructor", "instructor"]) {
+        const sel = document.getElementById(id);
+        sel.replaceChildren();
+        for (const name of instructors) {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          sel.append(opt);
+        }
+      }
+      loadCalendar();
+    }
+
+    loadInstructors();
   </script>
 </body>
 </html>

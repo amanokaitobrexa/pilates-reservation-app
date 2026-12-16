@@ -9,7 +9,7 @@ TODAY = date.today()
 FUTURE_DATE = (TODAY + timedelta(days=30)).isoformat()
 OTHER_FUTURE_DATE = (TODAY + timedelta(days=31)).isoformat()
 
-BODY = {"name": "お客様１", "instructor": "スタッフ１", "date": FUTURE_DATE, "time": "10:00"}
+BODY = {"name": "お客様１", "instructor": "Ichikawa", "date": FUTURE_DATE, "time": "10:00"}
 
 
 @pytest.fixture(autouse=True)
@@ -117,11 +117,6 @@ def test_today_returns_201():
     assert res.status_code == 201
 
 
-def test_20_letters_instructor_returns_201():
-    res = client.post("/reservations", json={**BODY, "instructor": "あ" * 20})
-    assert res.status_code == 201
-
-
 def test_too_long_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": "あ" * 21})
     assert res.status_code == 422
@@ -129,7 +124,7 @@ def test_too_long_instructor_returns_422():
 
 @pytest.mark.parametrize(
     "override",
-    [{"time": "11:00"}, {"date": OTHER_FUTURE_DATE}, {"instructor": "スタッフ２"}],
+    [{"time": "11:00"}, {"date": OTHER_FUTURE_DATE}, {"instructor": "Ninomiya"}],
 )
 def test_different_slot_is_not_duplicate(override):
     client.post("/reservations", json=BODY)
@@ -189,3 +184,15 @@ def test_availability_filters_by_instructor():
 def test_availability_invalid_month_returns_422(bad_month):
     res = client.get(f"/availability?instructor=スタッフ１&month={bad_month}")
     assert res.status_code == 422
+
+
+def test_list_instructors():
+    res = client.get("/instructors")
+    assert res.status_code == 200
+    assert len(res.json()["instructors"]) == 10
+
+
+def test_unregisted_instructor_returns_422():
+    res = client.post("/reservations", json={**BODY, "instructor": "存在しない人"})
+    assert res.status_code == 422
+    
