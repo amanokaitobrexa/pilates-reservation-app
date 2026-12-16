@@ -4,25 +4,25 @@
 
 FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest、画面は Playwright でテストし、GitHub Actions で PR ごとに自動実行しています。Docker Compose を使えば、`docker compose up --build` の 1 コマンドで起動できます。
 
+**公開 URL**：<https://pilates-reservation-app.onrender.com>
+
+無料プランのため、初回表示に 1 分ほどかかることがあります。
+
 ## 主な特徴
 
 - 予約の登録・一覧・キャンセル（PostgreSQL に永続化）
 - 入力チェック（文字数、実在する日付、過去日の禁止、時刻の形式）と、重複予約の防止（DB の UNIQUE 制約）
-- テスト：API 42 件（pytest）と画面 7 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
+- テスト：API 56 件（pytest）と画面 14 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
 - CI（GitHub Actions）で PostgreSQL を立てて自動テストし、HTML レポートを Artifacts に出力
 - Docker Compose でアプリと DB をまとめて起動
-
-## 技術スタック
-
-Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright / Docker / GitHub Actions
 
 ## 画面・テスト結果
 
 ![予約画面](docs/screenshot.png)
 
-![API テストレポート（42 件）](docs/test-report-api.png)
+![API テストレポート（56 件）](docs/test-report-api.png)
 
-![画面テストレポート（7 件）](docs/test-report-ui.png)
+![画面テストレポート（14 件）](docs/test-report-ui.png)
 
 ![CI の実行結果](docs/ci-passed.png)
 
@@ -35,6 +35,7 @@ Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright
 - 空き時間帯をクリックすると、予約フォームの担当・日付・時刻に自動入力
 - 予約一覧は、この端末で予約したものだけが表示される（予約時に発行される合言葉で管理）
 - 講師用の画面（/admin）で、全件の確認とキャンセルができる
+- 担当者は 10 人からプルダウンで選択
 
 ## 入力ルール
 
@@ -49,7 +50,7 @@ Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright
 
 ## 使用技術
 
-Python / FastAPI / Pydantic / pytest / Playwright / HTML・JavaScript / GitHub Actions / PostgreSQL / psycopg
+Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright / Docker / GitHub Actions / HTML・JavaScript
 
 ## 起動方法
 
@@ -86,19 +87,16 @@ Docker が使える環境なら、次のコマンドでアプリと PostgreSQL �
 
 ```bash
 docker compose up --build
-
+```
 ポート `5433` は、ローカルにインストールした PostgreSQL(`5432`)と衝突しないように分けています。
 
 ---
 
-### 追記をブランチで PR にする(ターミナル)
-
-```zsh
-cd /Users/amanokaito/env/python_practice/python_practice
-git switch main
-git pull
-git switch -c feature/docker
-
+## 公開（デプロイ）
+- 公開先：Render（Docker の Web Service + PostgreSQL）
+- 手順の要約：DB を作る → schema.sql を流す → Web Service を作る → 環境変数を設定する
+- 環境変数：`DATABASE_URL`（DB の接続先）、`ADMIN_PASSWORD`（講師画面のパスワード）、`PORT`（8000）
+- main にマージすると自動で再デプロイされる
 
 ## テストの実行
 
@@ -141,3 +139,12 @@ CI でも同じレポートを作成し、GitHub の実行結果（Artifacts の
 
 テストを先に書いて失敗（赤）を確認し、実装して成功（緑）にする流れで作りました。
 Pull Request ごとに CI が走り、✅ になったものだけを `main` にマージしています。
+
+### 追記をブランチで PR にする(ターミナル)
+
+```zsh
+cd pilates-reservation-app
+git switch main
+git pull
+git switch -c feature/xxx
+```
