@@ -9,15 +9,37 @@ TODAY = lesson.today_jst()
 FUTURE_DATE = (TODAY + timedelta(days=30)).isoformat()
 OTHER_FUTURE_DATE = (TODAY + timedelta(days=31)).isoformat()
 
-BODY = {"name": "お客様１", "instructor": "Ichikawa", "date": FUTURE_DATE, "time": "10:00"}
+BODY = {"instructor": "Ichikawa", "date": FUTURE_DATE, "time": "10:00"}
+
+USER = {
+    "name": "お客様１",
+    "email": "customer1@example.com",
+    "password": "pilates-2026",
+    "purposes": [{"purpose": "refresh"}],
+}
+OTHER_USER = {**USER, "name": "お客様２", "email": "customer2@example.com"}
+
+
+def switch_user(user):
+    # 今のログイン状態を消して、別ユーザーでログインし直す
+    client.cookies.clear()
+    client.post("/signup", json=user)
+    client.post("/login", json={"email": user["email"], "password": user["password"]})
+
+
+def logout():
+    client.cookies.clear()
 
 
 @pytest.fixture(autouse=True)
-def reset_reservations():
+def reset_db():
     # 本番用の DB を誤って消さないための安全装置
     assert "test" in lesson.DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
     with lesson.get_conn() as conn:
-        conn.execute("TRUNCATE reservations RESTART IDENTITY")
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
+    # 予約のテストは、USER でログインした状態から始める
+    switch_user(USER)
+
 
 def test_create_reservation():
     res = client.post("/reservations", json=BODY)
@@ -26,22 +48,26 @@ def test_create_reservation():
 
 def test_duplicate_slot_returns_409():
     client.post("/reservations", json=BODY)
-    res = client.post("/reservations", json={**BODY, "name": "お客様２"})
+    # 別の人でも、同じ枠は予約できない
+    switch_user(OTHER_USER)
+    res = client.post("/reservations", json=BODY)
     assert res.status_code == 409
 
 
 def test_cancel_frees_slot():
     created = client.post("/reservations", json=BODY).json()
-    headers = {"X-Reservation-Token": created["token"]}
-    assert client.delete(f"/reservations/{created['id']}", headers=headers).status_code == 200
+    assert client.delete(f"/reservations/{created['id']}").status_code == 200
     assert client.post("/reservations", json=BODY).status_code == 201
 
 
 def test_list_reservations():
     created = client.post("/reservations", json=BODY).json()
-    res = client.get("/reservations", headers={"X-Reservation-Token": created["token"]})
+    res = client.get("/reservations")
     assert res.status_code == 200
     assert len(res.json()) == 1
+    assert res.json()[0]["id"] == created["id"]
+    # 名前はアカウントの名前が使われる
+    assert res.json()[0]["name"] == USER["name"]
 
 
 def test_list_reservations_empty():
@@ -61,10 +87,6 @@ def test_cancel_not_found_returns_404():
     assert res.status_code == 404
 
 
-def test_empty_name_returns_422():
-    res = client.post("/reservations", json={**BODY, "name": ""})
-    assert res.status_code == 422
-
 def test_empty_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": ""})
     assert res.status_code == 422
@@ -79,17 +101,6 @@ def test_valid_time_returns_201(valid_time):
     res = client.post("/reservations", json={**BODY, "time": valid_time})
     assert res.status_code == 201
 
-def test_20_letters_name_returns_201():
-    res = client.post("/reservations", json={**BODY, "name": "あ" * 20})
-    assert res.status_code == 201
-
-def test_too_long_name_returns_422():
-    res = client.post("/reservations", json={**BODY, "name": "あ" * 21})
-    assert res.status_code == 422
-
-def test_whitespace_only_name_returns_422():
-    res = client.post("/reservations", json={**BODY, "name": "   "})
-    assert res.status_code == 422
 
 @pytest.mark.parametrize("invalid_date", ["2099-02-30", "2099-13-45", "2099-00-10", "2099-02-29"])
 def test_nonexistent_date_returns_422(invalid_date):
@@ -141,25 +152,14 @@ def test_malformed_date_returns_422(malformed_date):
 
 def test_cancel_twice_returns_404():
     created = client.post("/reservations", json=BODY).json()
-    headers = {"X-Reservation-Token": created["token"]}
-    client.delete(f"/reservations/{created['id']}", headers=headers)
-    res = client.delete(f"/reservations/{created['id']}", headers=headers)
+    client.delete(f"/reservations/{created['id']}")
+    res = client.delete(f"/reservations/{created['id']}")
     assert res.status_code == 404
 
 
 def test_whitespace_only_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": "   "})
     assert res.status_code == 422
-
-
-def test_fullwidth_space_only_name_returns_422():
-    res = client.post("/reservations", json={**BODY, "name": "　　"})
-    assert res.status_code == 422
-
-
-def test_1_letter_name_returns_201():
-    res = client.post("/reservations", json={**BODY, "name": "あ"})
-    assert res.status_code == 201
 
 
 def test_availability_returns_booked_slots():
@@ -202,29 +202,59 @@ def test_unregisted_instructor_returns_422():
 ADMIN_HEADERS = {"X-Admin-Password": lesson.ADMIN_PASSWORD}
 
 
-def test_create_returns_token():
+def test_create_returns_account_name():
     res = client.post("/reservations", json=BODY)
     assert res.status_code == 201
-    assert len(res.json()["token"]) > 0
+    assert res.json()["name"] == USER["name"]
+    assert "token" not in res.json()
 
 
 def test_other_user_cannot_see_reservation():
     client.post("/reservations", json=BODY)
-    res = client.get("/reservations", headers={"X-Reservation-Token": "other-user-token"})
+    switch_user(OTHER_USER)
+    res = client.get("/reservations")
     assert res.status_code == 200
     assert res.json() == []
 
 
 def test_other_user_cannot_cancel():
     created = client.post("/reservations", json=BODY).json()
-    res = client.delete(
-        f"/reservations/{created['id']}",
-        headers={"X-Reservation-Token": "other-user-token"}
-    )
+    switch_user(OTHER_USER)
+    res = client.delete(f"/reservations/{created['id']}")
     assert res.status_code == 404
     # 予約は残っていること
-    mine = client.get("/reservations", headers={"X-Reservation-Token": created["token"]}).json()
-    assert len(mine) == 1
+    switch_user(USER)
+    assert len(client.get("/reservations").json()) == 1
+
+
+def test_create_without_login_returns_401():
+    logout()
+    res = client.post("/reservations", json=BODY)
+    assert res.status_code == 401
+
+    
+def test_list_without_login_returns_401():
+    logout()
+    res = client.get("/reservations")
+    assert res.status_code == 401
+
+
+def test_cancel_without_login_returns_401():
+    created = client.post("/reservations", json=BODY).json()
+    logout()
+    res = client.delete(f"/reservations/{created['id']}")
+    assert res.status_code == 401
+
+
+def test_calendar_works_without_login():
+    client.post("/reservations", json=BODY)
+    logout()
+    month = FUTURE_DATE[:7]
+    assert client.get("/").status_code == 200
+    assert client.get("/instructors").status_code == 200
+    res = client.get(f"/availability?instructor={BODY['instructor']}&month={month}")
+    assert res.status_code == 200
+    assert res.json()["booked"][FUTURE_DATE] == ["10:00"]
 
 
 def test_admin_can_cancel_any_reservation():
@@ -235,11 +265,12 @@ def test_admin_can_cancel_any_reservation():
 
 def test_wrong_admin_password_cannot_cancel():
     created = client.post("/reservations", json=BODY).json()
+    logout()
     res = client.delete(
         f"/reservations/{created['id']}",
         headers={"X-Admin-Password": "wrong"},
     )
-    assert res.status_code == 404
+    assert res.status_code == 401
 
 
 def test_admin_list_requires_password():
@@ -255,6 +286,4 @@ def test_admin_list_returns_all_reservations():
     assert res.status_code == 200
     assert len(res.json()) == 2
     
-    assert "token" not in res.json()[0]
-
- 
+    assert res.json()[0]["name"] == USER["name"]

@@ -137,11 +137,12 @@ def login(data: LoginRequest, response: Response):
     return {"id": user["id"], "name": user["name"], "email": user["email"], }
 
 
-def get_current_user(session: str | None = Cookie(default=None)):
+def get_optional_user(session: str | None = Cookie(default=None)):
+    # ログインしていなければ None を返す（エラーにはしない）
     if session is None:
-        raise HTTPException(status_code=401, detail="ログインしてください")
+        return None
     with get_conn() as conn:
-        user = conn.execute(
+        return conn.execute(
             """
             SELECT users.id, users.name, users.email
             FROM sessions
@@ -150,6 +151,10 @@ def get_current_user(session: str | None = Cookie(default=None)):
             """,
             (hash_token(session),),
         ).fetchone()
+
+
+def get_current_user(user: dict | None = Depends(get_optional_user)):
+    # ログイン必須の API で使う。ログインしていなければ 401
     if user is None:
         raise HTTPException(status_code=401, detail="ログインしてください")
     return user
