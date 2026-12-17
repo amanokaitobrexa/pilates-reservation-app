@@ -122,7 +122,7 @@ def test_login_unknown_email_returns_same_401():
     assert unknown_email.json() == wrong_password.json()
 
 
-def test_login_is_care_insensitive():
+def test_login_is_case_insensitive():
     client.post("/signup", json=SIGNUP)
     res = login(email="PilaJiro@Example.com")
     assert res.status_code == 200
