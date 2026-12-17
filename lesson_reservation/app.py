@@ -4,7 +4,8 @@ import datetime
 import os
 import psycopg
 
-from psycopg.rows import dict_row
+from db import get_conn, DATABASE_URL
+import accounts
 from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pathlib import Path
@@ -21,6 +22,7 @@ def today_jst() -> datetime.date:
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
+app.include_router(accounts.router)
 
 INSTRUCTORS = [
     "Ichikawa",
@@ -156,16 +158,6 @@ def admin_list_reservations(x_admin_password: str | None = Header(default=None))
 @app.get("/")
 def index():
     return FileResponse(BASE_DIR / "index.html")
-
-
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/reservations",
-)
-
-
-def get_conn():
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
 
 
 TIME_SLOTS = [

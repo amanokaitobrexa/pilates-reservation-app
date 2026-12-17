@@ -48,7 +48,7 @@ jobs:
 
       - name: Run API tests
         working-directory: lesson_reservation
-        run: python -m pytest test_lesson.py -v --html=report-api.html --self-contained-html
+        run: python -m pytest test_lesson.py test_accounts.py -v --html=report-api.html --self-contained-html
 
       - name: Run UI tests
         working-directory: lesson_reservation
