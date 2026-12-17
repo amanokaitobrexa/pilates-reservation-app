@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 import app as lesson
 
 client = TestClient(lesson.app)
-TODAY = date.today()
+TODAY = lesson.today_jst()
 FUTURE_DATE = (TODAY + timedelta(days=30)).isoformat()
 OTHER_FUTURE_DATE = (TODAY + timedelta(days=31)).isoformat()
 

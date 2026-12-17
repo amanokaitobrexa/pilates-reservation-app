@@ -1,14 +1,17 @@
 import os
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
 URL = "http://127.0.0.1:8000"
-DATE_1 = (date.today() + timedelta(days=30)).isoformat()
-DATE_2 = (date.today() + timedelta(days=31)).isoformat()
-TODAY = date.today().isoformat()
+
+# アプリと同じく日本時間の「今日」を基準にする(CIは UTC で動くため)
+JST_TODAY = datetime.now(timezone(timedelta(hours=9))).date()
+DATE_1 = (JST_TODAY + timedelta(days=30)).isoformat()
+DATE_2 = (JST_TODAY + timedelta(days=31)).isoformat()
+TODAY = JST_TODAY.isoformat()
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin-dev")
 ADMIN_HEADERS = {"X-Admin-Password": ADMIN_PASSWORD}
@@ -18,6 +21,12 @@ def clear_all_reservations():
     res = httpx.get(f"{URL}/admin/reservations", headers=ADMIN_HEADERS)
     for r in res.json():
         httpx.delete(f"{URL}/reservations/{r['id']}", headers=ADMIN_HEADERS)
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    # ブラウザ側のカレンダーも日本時間で表示させる
+    return {**browser_context_args, "timezone_id": "Asia/Tokyo"}
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +84,7 @@ def test_name_is_shown_as_text_not_html(page: Page):
 def test_past_date_shows_create_error(page: Page):
     page.goto(URL)
 
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (JST_TODAY - timedelta(days=1)).isoformat()
     page.fill("#name", "テスト太郎")
     page.select_option("#instructor", "Ichikawa")
     page.fill("#date", yesterday)
@@ -210,7 +219,7 @@ def test_other_browser_cannot_see_my_reservation(page: Page, browser: Browser):
     expect(page.locator("#list")).to_contain_text("自分だけ太郎")
 
     # 別のブラウザ(保存領域が別)で開くと、予約は見えない
-    other = browser.new_context()
+    other = browser.new_context(timezone_id="Asia/Tokyo")
     other_page = other.new_page()
     other_page.goto(URL)
     expect(other_page.locator("#list li")).to_have_count(0)
@@ -226,7 +235,7 @@ def test_admin_page_shows_all_reservations(page: Page, browser: Browser):
     page.get_by_role("button", name="予約する").click()
     expect(page.locator("#list")).to_contain_text("講師に見える太郎")
 
-    other = browser.new_context()
+    other = browser.new_context(timezone_id="Asia/Tokyo")
     admin = other.new_page()
     admin.goto(f"{URL}/admin")
     admin.fill("#password", ADMIN_PASSWORD)
@@ -245,7 +254,7 @@ def test_admin_cancel_removes_from_customer_list(page: Page, browser: Browser):
     expect(page.locator("#list")).to_contain_text("講師がキャンセル")
 
     # 講師画面からキャンセルする
-    other = browser.new_context()
+    other = browser.new_context(timezone_id="Asia/Tokyo")
     admin = other.new_page()
     admin.on("dialog", lambda dialog: dialog.accept())
     admin.goto(f"{URL}/admin")
