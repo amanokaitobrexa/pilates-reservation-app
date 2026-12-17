@@ -10,6 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pathlib import Path
 from fastapi.responses import FileResponse
 
+# スタジオは日本にあるので、「今日」は日本時間で判定する
+# (Render などのサーバーは UTC で動くため、date.today()だと 0~9 時にずれる)
+JST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def today_jst() -> datetime.date:
+    return datetime.datetime.now(JST).date()
+
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
@@ -43,7 +51,7 @@ class ReservationCreate(BaseModel):
             d = datetime.date.fromisoformat(v)
         except ValueError:
             raise ValueError("存在しない日付です")
-        if d < datetime.date.today():
+        if d < today_jst():
             raise ValueError("過去の日付は予約できません")
         return v
     @field_validator("instructor")
