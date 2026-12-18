@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PILATES STUDIO | アカウント登録</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --surface: #ffffff;
+      --text: #2f3330;
+      --muted: #76726b;
+      --border: #e5ded4;
+      --sage: #8a9a8c;
+      --sage-dark: #556b5d;
+      --danger: #b45348;
+      --danger-soft: #fdf2f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: linear-gradient(180deg, #f8f5f0 0%, #f1ece4 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 420px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 28px; }
+    .brand {
+      font-size: 0.78rem;
+      letter-spacing: 0.28em;
+      color: var(--sage);
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 500; letter-spacing: 0.08em; margin: 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(47, 51, 48, 0.05);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fcfbf9;
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 999px;
+      background: var(--sage);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-btn:hover { background: var(--sage-dark); }
+    #message {
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .purpose-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fcfbf9;
+    }
+    .purpose-list label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin: 0;
+    }
+    .purpose-list input[type="checkbox"] { width: auto; }
+    .hint { font-size: 0.78rem; color: var(--muted); margin: 4px 0 0; }
+    #message:empty { display: none; }
+    .sub-link { text-align: center; font-size: 0.9rem; margin: 20px 0 0; }
+    .sub-link a { color: var(--sage-dark); }
+  </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <p class="brand">PILATES STUDIO UMI</p>
+        <h1>アカウント登録</h1>
+      </header>
+
+      <section class="card">
+        <form id="signup-form">
+          <div class="field">
+            <label for="name">お名前</label>
+            <input id="name" maxlength="20" placeholder="例：山田　花子" required />
+          </div>
+          <div class="field">
+            <label for="email">メールアドレス</label>
+            <input id="email" type="email" autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label for="password">パスワード</label>
+            <input id="password" type="password" minlength="8" autocomplete="new-password" required />
+            <p class="hint">8文字以上で入力してください</p>
+          </div>
+          <div class="field">
+            <label>スタジオの利用目的(複数選択できます）</label>
+            <div class="purpose-list">
+              <label><input type="checkbox" name="purpose" value="refresh" />リフレッシュ</label>
+              <label><input type="checkbox" name="purpose" value="performance" />仕事・スポーツのパフォーマンス向上</label>
+              <label><input type="checkbox" name="purpose" value="posture" />姿勢改善</label>
+              <label><input type="checkbox" name="purpose" value="condition" />身体の不調を改善したい</label>
+              <label><input type="checkbox" name="purpose" value="other" id="purpose-other" />その他</label>
+              <input id="purpose-detail" maxlength="100" placeholder="その他の内容を入力" hidden />
+            </div>
+          </div>
+          <button type="submit" class="submit-btn">登録する</button>
+        </form>
+        <p id="message"></p>
+        <p class="sub-link">
+          アカウントをお持ちの方は<a id="login-link" href="/login">ログイン</a>
+        </p>
+      </section>
+    </div>
+
+    <script>
+      // 登録後に戻るページ。自分のサイト内のパスだけを許可する
+      function safeNext() {
+        const next = new URLSearchParams(location.search).get("next");
+        if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+          return next;
+        }
+        return "/";
+      }
+
+      document.getElementById("login-link").href = `/login?next=${encodeURIComponent(safeNext())}`;
+
+      function showMessage(text) {
+      document.getElementById("message").textContent = text;
+      }
+
+      // 「その他」にチェックしたときだけ、記入欄を表示する
+      const otherBox = document.getElementById("purpose-other");
+      const detailInput = document.getElementById("purpose-detail");
+      otherBox.addEventListener("change", () => {
+        detailInput.hidden = !otherBox.checked;
+        detailInput.required = otherBox.checked;
+      })
+
+      const FIELD_MESSAGES = {
+        name: "お名前は1~20文字で入力してください",
+        email: "メールアドレスの形式を確認してください",
+        password: "パスワードは8文字以上で入力してください",
+        purposes: "利用目的は1つ以上選んでください",
+      };
+
+      function errorTextFrom(detail) {
+        if (!Array.isArray(detail)) return detail;
+        const first = detail[0];
+        // 自分で書いたメッセージ(「その他」の記入など)は、そのまま表示する
+        if (first.msg.startsWith("Value error, ")) {
+          return first.msg.replace("Value error, ", "");
+        }
+        return FIELD_MESSAGES[first.loc[1]] ?? "入力内容を確認してください"
+      }
+
+      document.getElementById("signup-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const checked = [...document.querySelectorAll('input[name="purpose" ]:checked')];
+        if (checked.length === 0) {
+          showMessage("利用目的を1つ以上選んでください");
+          return;
+         }
+        const purposes = checked.map((box) =>
+          box.value === "other"
+            ? { purpose: "other", detail: detailInput.value }
+            : { purpose: box.value }
+        );
+
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const res = await fetch("/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("name").value,
+            email,
+            password,
+            purposes,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          showMessage(errorTextFrom(data.detail));
+          return;
+        }
+
+        // 登録できたら、そのままログインして元のページに戻る
+        await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        location.href = safeNext();
+      });
+    </script>
+  </body>
+  </html>
