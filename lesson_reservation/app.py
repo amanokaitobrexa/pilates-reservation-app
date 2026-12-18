@@ -154,6 +154,10 @@ def admin_list_reservations(x_admin_password: str | None = Header(default=None))
         ).fetchall()
 
 
+@app.get("/my-reservations")
+def my_reservations_page():
+    return FileResponse(BASE_DIR / "my-reservations.html")
+
 @app.get("/login")
 def login_page():
     return FileResponse(BASE_DIR / "login.html")
