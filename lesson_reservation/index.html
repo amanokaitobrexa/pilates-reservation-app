@@ -344,11 +344,86 @@
       padding: 7px 10px;
       background-position: right 10px center;
     }
+    .topbar {
+      display: flex;
+      justify-content: flex-start;
+      margin-bottom: 12px;
+      min-height: 40px;
+    }
+    .login-btn {
+      padding: 8px 18px;
+      border: 1px solid var(--sage);
+      border-radius: 999px;
+      color: var(--sage-dark);
+      background: #ffffff;
+      font-size: 0.85rem;
+      text-decoration: none;
+    }
+    .account {
+      position: relative;
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 50%;
+      background: var(--sage);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .account-menu {
+      position: absolute;
+      top: 48px;
+      left: 0;
+      min-width: 220px;
+      padding: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(47, 51, 48, 0.12);
+      z-index: 10;
+    }
+    .account-name {
+      margin: 4px 8px 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .account-menu a,
+    .account-menu button {
+      display: block;
+      width: 100%;
+      padding: 10px 8px;
+      border: none;
+      border-radius: 8px;
+      background: none;
+      color: var(--text);
+      font-size: 0.9rem;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .account-menu a:hover,
+    .account-menu button:hover {
+      background: var(--sage-soft);
+    }
 
   </style>
 </head>
 <body>
   <div class="container">
+  <div class="topbar">
+    <a id="login-button" class="login-btn" href="/login" hidden>ログイン</a>
+    <div id="account" class="account" hidden>
+      <button type="button" id="account-button" class="avatar" aria-label="アカウントメニュー" aria-expanded="false"></button>
+      <div id="account-menu" class="account-menu" hidden>
+        <p id="account-name" class="account-name"></p>
+        <a href="/my-reservations">予約しているレッスン</a>
+      <button type="button" id="logout-button">ログアウト</button>
+    </div>
+  </div>
+</div>
     <header>
       <p class="brand">PILATES STUDIO UMI</p>
       <h1>レッスン予約ページ</h1>
@@ -380,10 +455,6 @@
       <form id="form">
         <div class="form-grid">
           <div class="field">
-            <label for="name">お名前</label>
-            <input id="name" placeholder="例：山田 花子" required />
-          </div>
-          <div class="field">
             <label for="instructor">インストラクター</label>
             <select id="instructor" required></select>
           </div>
@@ -401,11 +472,6 @@
       <p id="message"></p>
     </section>
 
-    <section class="card">
-      <h2>予約一覧</h2>
-      <ul id="list"></ul>
-      <p id="empty" class="empty-state">現在、予約はありません</p>
-    </section>
   </div>
 
   <script>
@@ -415,87 +481,69 @@
       msg.className = isError ? "error" : "";
     }
 
-    function loadSaved() {
-      return JSON.parse(localStorage.getItem("myReservations") || "[]");
+    // ---- ログイン状態と、左上のアカウント表示 ----
+    let currentUser = null;
+
+    function loginUrl() {
+      // ログイン後に、今見ているページへ戻ってこられるようにする
+      return `/login?next=${encodeURIComponent(location.pathname)}`;
     }
 
-    function saveAll(items) {
-      localStorage.setItem("myReservations", JSON.stringify(items));
+    async function loadAccount() {
+      const res = await fetch("/me");
+      currentUser = res.ok ? await res.json() : null;
+      renderAccount();
     }
 
-    async function loadList() {
-      // この端末で予約したものだけ、保存しているトークンで取得する
-      const saved = loadSaved();
-      const items = [];
-      const alive = [];
-      for (const s of saved) {
-        const res = await fetch("/reservations", {
-          headers: { "X-Reservation-Token": s.token },
-        });
-        const found = await res.json();
-        const mine = found.find((r) => r.id === s.id);
-        if (mine) {
-          items.push(mine);
-          alive.push(s);
+    function renderAccount() {
+      const loggedIn = currentUser !== null;
+      document.getElementById("login-button").hidden = loggedIn;
+      document.getElementById("account").hidden = !loggedIn;
+      if (loggedIn) {
+        // アイコンには名前の1文字目を表示する
+        document.getElementById("account-button").textContent = currentUser.name.slice(0, 1);
+        document.getElementById("account-name").textContent = `${currentUser.name} さん`;
+      }
+      setMenuOpen(false);
+    }
+
+    function setMenuOpen(open) {
+      document.getElementById("account-menu").hidden = !open;
+      document.getElementById("account-button").setAttribute("aria-expanded", String(open));
+    }
+
+      document.getElementById("login-button").href = loginUrl();
+
+      document.getElementById("account-button").addEventListener("click", (e) => {
+        // この click が下の「外側をクリックしたら閉じる」に届かないようにする
+        e.stopPropagation();
+        setMenuOpen(document.getElementById("account-menu").hidden);
+      });
+
+      // メニューの外側をクリックしたら閉じる
+      document.addEventListener("click", (e) => {
+        if (!document.getElementById("account").contains(e.target)) {
+          setMenuOpen(false);
         }
-      }
-      // 講師がキャンセルした予約などは、保存から消す
-      saveAll(alive);
+      });
 
-      const listEl = document.getElementById("list");
-      const emptyEl = document.getElementById("empty");
+      document.getElementById("logout-button").addEventListener("click", async () => {
+        await fetch("/logout", { method: "POST" });
+        currentUser = null;
+        renderAccount();
+        showMessage("ログアウトしました");
+      });
 
-      emptyEl.style.display = items.length === 0 ? "block" : "none";
-      listEl.replaceChildren();
-
-      for (const r of items) {
-        const li = document.createElement("li");
-
-        const info = document.createElement("div");
-        info.className = "reservation-info";
-
-        const slot = document.createElement("span");
-        slot.className = "reservation-slot";
-        slot.textContent = `${r.date} ${r.time}`;
-
-        const detail = document.createElement("span");
-        detail.className = "reservation-detail";
-        detail.textContent = `${r.name} (担当：${r.instructor})`;
-
-        info.append(slot, detail);
-
-        const btn = document.createElement("button");
-        btn.className = "cancel-btn";
-        btn.textContent ="キャンセル";
-        btn.addEventListener("click", () => cancelReservation(r.id));
-
-        li.append(info, btn);
-        listEl.append(li);
-      }
-    }
-
-    async function cancelReservation(id) {
-        if (!confirm("この予約をキャンセルしますか？")) return;
-
-        const target = loadSaved().find((s) => s.id === id);
-        if (!target) return;
-
-        const res = await fetch(`/reservations/${id}`, {
-          method: "DELETE",
-          headers: { "X-Reservation-Token": target.token },
-        });
-        const data = await res.json();
-        if (res.ok) saveAll(loadSaved().filter((s) => s.id !== id));
-
-        showMessage(res.ok ? data.message : data.detail, !res.ok);
-        loadList();
-        loadCalendar();
-    }
-
+      loadAccount();
+      
     document.getElementById("form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      // 予約にはログインが必要。ログインしていなければログイン画面へ
+      if (currentUser === null) {
+        location.href = loginUrl();
+        return;
+      }
       const body = {
-        name: document.getElementById("name").value,
         instructor: document.getElementById("instructor").value,
         date: document.getElementById("date").value,
         time: document.getElementById("time").value,
@@ -505,19 +553,18 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      // ログインの有効期限が切れていた場合も、ログイン画面へ
+      if (res.status === 401) {
+        location.href = loginUrl();
+        return;
+      }
       const data = await res.json();
       const errorText = errorTextFrom(data.detail);
       showMessage(res.ok ? "予約しました" : errorText, !res.ok);
-      if (res.ok) {
-        saveAll([...loadSaved(), { id: data.id, token: data.token }]);
-        loadList();
-      }
       loadCalendar();
     });
 
-    loadList();
-
-    const FIELD_LABELS = { name: "お名前", instructor: "担当者", date: "日付", time: "時刻"}
+    const FIELD_LABELS = { instructor: "担当者", date: "日付", time: "時刻"}
 
     function errorTextFrom(detail) {
       if (!Array.isArray(detail)) return detail;
@@ -633,7 +680,7 @@
           document.getElementById("instructor").value = instructor;
           document.getElementById("date").value = dateStr;
           document.getElementById("time").value = time;
-          document.getElementById("name").focus();          
+          document.getElementById("form").querySelector(".submit-btn").focus();          
         });
         list.append(btn);
       }
