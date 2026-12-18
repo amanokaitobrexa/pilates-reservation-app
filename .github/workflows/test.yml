@@ -55,7 +55,7 @@ jobs:
         run: |
           python -m uvicorn app:app --host 127.0.0.1 --port 8000 &
           sleep 2
-          python -m pytest test_ui_lesson.py -v --html=report-ui.html --self-contained-html
+          python -m pytest test_ui_lesson.py test_ui_accounts.py test_ui_my_reservations.py -v --html=report-ui.html --self-contained-html
 
       - name: Upload test reports
         if: always()

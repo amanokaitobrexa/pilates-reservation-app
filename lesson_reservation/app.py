@@ -6,7 +6,8 @@ import psycopg
 
 from db import get_conn, DATABASE_URL
 import accounts
-from fastapi import FastAPI, HTTPException, Header
+from accounts import get_current_user, get_optional_user
+from fastapi import Depends, FastAPI, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pathlib import Path
 from fastapi.responses import FileResponse
@@ -41,7 +42,6 @@ INSTRUCTORS = [
 class ReservationCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str = Field(min_length=1, max_length=20)
     instructor: str = Field(min_length=1, max_length=20)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -72,30 +72,29 @@ def is_admin(password: str | None) -> bool:
 
 
 @app.post("/reservations", status_code=201)
-def create_reservation(data: ReservationCreate):
-    # 予約者ごとの合言葉（ブラウザに保存してもらう）を発行する
-    token = secrets.token_urlsafe(32)
+def create_reservation(data: ReservationCreate, user: dict =
+Depends(get_current_user)):
     try: 
         with get_conn() as conn:
             row = conn.execute(
                 """
-                INSERT INTO reservations (name, instructor, date, time, token)
-                VALUES (%s, %s, %s, %s, %s)
-                RETURNING id, name, instructor, date::text, time, token
+                INSERT INTO reservations (user_id, instructor, date, time)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id, instructor, date::text, time
                 """,
-                (data.name, data.instructor, data.date, data.time, token),
+                (user["id"], data.instructor, data.date, data.time),
             ).fetchone()
     except psycopg.errors.UniqueViolation:
         raise HTTPException(status_code=409, detail="この枠はすでに予約済みです")
 
-    return row
+    return {**row, "name": user["name"]}
 
 
 @app.delete("/reservations/{reservation_id}")
 def cancel_reservation(
     reservation_id: int, 
-    x_reservation_token: str | None = Header(default=None),
     x_admin_password: str | None = Header(default=None),
+    user: dict | None = Depends(get_optional_user),
 ):
     with get_conn() as conn:
         if is_admin(x_admin_password):
@@ -104,14 +103,14 @@ def cancel_reservation(
                 "DELETE FROM reservations WHERE id = %s",
                 (reservation_id,),
             )
-        elif x_reservation_token:
+        elif user is not None:
             # 予約者は、自分の予約だけキャンセルできる
             cur = conn.execute(
-                "DELETE FROM reservations WHERE id = %s AND token = %s",
-                (reservation_id, x_reservation_token),
+                "DELETE FROM reservations WHERE id = %s AND user_id = %s",
+                (reservation_id, user["id"]),
             )
         else:
-            raise HTTPException(status_code=404, detail="予約が見つかりません")
+            raise HTTPException(status_code=401, detail="ログインしてください")
 
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="予約が見つかりません")
@@ -120,19 +119,18 @@ def cancel_reservation(
 
 
 @app.get("/reservations")
-def list_reservations(x_reservation_token: str | None = Header(default=None)):
-    # 自分の合言葉に一致する予約だけを通す(token 辞退は返さない)
-    if not x_reservation_token:
-        return []
+def list_reservations(user: dict = Depends(get_current_user)):
+    # ログイン中のユーザーの予約だけを返す
     with get_conn() as conn:
         return conn.execute(
             """
-            SELECT id, name, instructor, date::text, time
+            SELECT reservations.id, users.name, reservations.instructor,          reservations.date::text, reservations.time
             FROM reservations
-            WHERE token = %s
-            ORDER BY id
+            JOIN users ON users.id = reservations.user_id
+            WHERE reservations.user_id = %s
+            ORDER BY reservations.date, reservations.time
             """,
-            (x_reservation_token,),
+            (user["id"],),
         ).fetchall()
 
 
@@ -148,11 +146,25 @@ def admin_list_reservations(x_admin_password: str | None = Header(default=None))
     with get_conn() as conn:
         return conn.execute(
             """
-            SELECT id, name, instructor, date::text, time
+            SELECT reservations.id, users.name, reservations.instructor, reservations.date::text, reservations.time
             FROM reservations
-            ORDER BY date, time
+            JOIN users ON users.id = reservations.user_id
+            ORDER BY reservations.date, reservations.time
             """
         ).fetchall()
+
+
+@app.get("/my-reservations")
+def my_reservations_page():
+    return FileResponse(BASE_DIR / "my-reservations.html")
+
+@app.get("/login")
+def login_page():
+    return FileResponse(BASE_DIR / "login.html")
+
+@app.get("/signup")
+def signup_page():
+    return FileResponse(BASE_DIR / "signup.html")
 
 
 @app.get("/")

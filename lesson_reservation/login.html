@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PILATES STUDIO | ログイン</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --surface: #ffffff;
+      --text: #2f3330;
+      --muted: #76726b;
+      --border: #e5ded4;
+      --sage: #8a9a8c;
+      --sage-dark: #556b5d;
+      --danger: #b45348;
+      --danger-soft: #fdf2f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: linear-gradient(180deg, #f8f5f0 0%, #f1ece4 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 420px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 28px; }
+    .brand {
+      font-size: 0.78rem;
+      letter-spacing: 0.28em;
+      color: var(--sage);
+      font-weight: 600;
+      margin: 0 0 8px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 500; letter-spacing: 0.08em; margin: 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(47, 51, 48, 0.05);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fcfbf9;
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 999px;
+      background: var(--sage);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-btn:hover { background: var(--sage-dark); }
+    #message {
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    #message:empty { display: none; }
+    .sub-link { text-align: center; font-size: 0.9rem; margin: 20px 0 0; }
+    .sub-link a { color: var(--sage-dark); }
+  </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <p class="brand">PILATES STUDIO UMI</p>
+        <h1>ログイン</h1>
+      </header>
+
+      <section class="card">
+        <form id="login-form">
+          <div class="field">
+            <label for="email">メールアドレス</label>
+            <input id="email" type="email" autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label for="password">パスワード</label>
+            <input id="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="submit-btn">ログイン</button>
+        </form>
+        <p id="message"></p>
+        <p class="sub-link">
+          アカウントをお持ちでない方は<a id="signup-link" href="/signup">新規登録</a>
+        </p>
+      </section>
+    </div>
+
+    <script>
+      // ログイン後に戻るページ。自分のサイト内のパスだけを許可する
+      function safeNext() {
+        const next = new URLSearchParams(location.search).get("next");
+        if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+          return next;
+        }
+        return "/";
+      }
+
+      // 登録画面へ行く時も、戻り先を引き継ぐ
+      document.getElementById("signup-link").href = `/signup?next=${encodeURIComponent(safeNext())}`;
+
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+          }),
+        });
+        if (res.ok) {
+          location.href = safeNext();
+          return;
+        }
+        document.getElementById("message").textContent = "メールアドレスかパスワードが違います";
+      });
+    </script>
+  </body>
+  </html>

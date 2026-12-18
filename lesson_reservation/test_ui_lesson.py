@@ -1,26 +1,26 @@
 import os
 from datetime import datetime, timedelta, timezone
 
-import httpx
 import pytest
 from playwright.sync_api import Browser, Page, expect
+
+from db import DATABASE_URL, get_conn
 
 URL = "http://127.0.0.1:8000"
 
 # アプリと同じく日本時間の「今日」を基準にする(CIは UTC で動くため)
 JST_TODAY = datetime.now(timezone(timedelta(hours=9))).date()
 DATE_1 = (JST_TODAY + timedelta(days=30)).isoformat()
-DATE_2 = (JST_TODAY + timedelta(days=31)).isoformat()
 TODAY = JST_TODAY.isoformat()
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin-dev")
-ADMIN_HEADERS = {"X-Admin-Password": ADMIN_PASSWORD}
 
-
-def clear_all_reservations():
-    res = httpx.get(f"{URL}/admin/reservations", headers=ADMIN_HEADERS)
-    for r in res.json():
-        httpx.delete(f"{URL}/reservations/{r['id']}", headers=ADMIN_HEADERS)
+USER = {
+    "name": "予約一郎",
+    "email": "ui-lesson@example.com",
+    "password": "pilates-2026",
+    "purposes": [{"purpose": "refresh"}],
+}
 
 
 @pytest.fixture(scope="session")
@@ -30,242 +30,182 @@ def browser_context_args(browser_context_args):
 
 
 @pytest.fixture(autouse=True)
-def cleanup_reserbations():
-    clear_all_reservations()
-    yield
-    clear_all_reservations()
+def reset_db():
+    # 本番用の DB を誤って消さないための安全装置
+    assert "test" in DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
+    with get_conn() as conn:
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
 
 
-def test_reserve_duplicate_and_cancel(page: Page):
-    # confirm（「キャンセルしますか？」）が出たら自動でOKを押す設定
-    page.on("dialog", lambda dialog: dialog.accept())
+def login_as(page: Page, user=USER):
+    # 画面を使わずに API で登録・ログインする(Cookie はブラウザと共有される)
+    page.request.post(f"{URL}/signup", data=user)
+    page.request.post(f"{URL}/login", data={"email": user["email"], "password": user["password"]})
 
-    page.goto(URL)
 
-    # 1. 予約を登録する
-    page.fill("#name", "プレイライ太郎")
+def fill_reservation(page: Page, date=DATE_1, time="10:00"):
     page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
+    page.fill("#date", date)
+    page.fill("#time", time)
 
-    expect(page.locator("#message")).to_have_text("予約しました")
-    expect(page.locator("#list")).to_contain_text("プレイライ太郎")
-  
-    # 2. 同じ担当者・日時で重複エラーが出ることを確認
-    page.fill("#name", "プレイライ次郎")
-    page.get_by_role("button", name="予約する").click()
 
-    expect(page.locator("#message")).to_have_text("この枠はすでに予約済みです")
+# ---- ログイン状態の表示 ----
 
-    # 3. キャンセルボタンを押すと一覧から消えることを確認
-    row = page.locator("#list li", has_text="プレイライ太郎")
-    row.get_by_role("button", name="キャンセル").click()
-
-    expect(page.locator("#message")).to_have_text("キャンセルしました")
-    expect(page.locator("#list")).not_to_contain_text("プレイライ太郎")
-
-def test_name_is_shown_as_text_not_html(page: Page):
-    page.on("dialog", lambda dialog: dialog.accept())
+def test_logged_out_shows_login_button_and_calendar(page: Page):
     page.goto(URL)
+    expect(page.locator("#login-button")).to_be_visible()
+    expect(page.locator("#account-button")).to_be_hidden()
+    # ログインしていなくても、カレンダーは見られる
+    expect(page.locator(f'.cal-day[data-date="{TODAY}"]')).to_be_visible()
 
-    page.fill("#name", "<b>危険テスト</b>")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_2)
-    page.fill("#time", "11:00")
-    page.get_by_role("button", name="予約する").click()
+    
+def test_logged_in_shows_account_icon(page: Page):
+    login_as(page)
+    page.goto(URL)
+    expect(page.locator("#account-button")).to_have_text("予")
+    expect(page.locator("#login-button")).to_be_hidden()
 
-    row = page.locator("#list li", has_text="危険テスト")
+
+def test_account_menu_opens_on_same_page(page: Page):
+    login_as(page)
+    page.goto(URL)
+    expect(page.locator("#account-menu")).to_be_hidden()
+    page.locator("#account-button").click()
+    expect(page.locator("#account-menu")).to_be_visible()
+    expect(page.locator("#account-name")).to_have_text("予約一郎 さん")
+    expect(page.get_by_role("link", name="予約しているレッスン")).to_have_attribute("href", "/my-reservations")
+    # ページは移動しない
+    expect(page).to_have_url(f"{URL}/")
+
+
+def test_account_menu_closes_on_outside_click(page: Page):
+    login_as(page)
+    page.goto(URL)
+    page.locator("#account-button").click()
+    expect(page.locator("#account-menu")).to_be_visible()
+    page.locator("h1").click()
+    expect(page.locator("#account-menu")).to_be_hidden()
+
+
+def test_logout_stays_on_page_and_shows_login_button(page: Page):
+    login_as(page)
+    page.goto(URL)
+    page.locator("#account-button").click()
+    page.get_by_role("button", name="ログアウト").click()
+    expect(page).to_have_url(f"{URL}/")
+    expect(page.locator("#login-button")).to_be_visible()
+    expect(page.locator("#account-button")).to_be_hidden()
+    assert page.request.get(f"{URL}/me").status == 401
+
+
+def test_account_name_is_shown_as_text_not_html(page: Page):
+    login_as(page, {**USER, "name": "<b>危険テスト</b>"})
+    page.goto(URL)
+    page.locator("#account-button").click()
     # HTML として解釈されず、文字としてそのまま表示されること
-    expect(row.locator("b")).to_have_count(0)
-    expect(row).to_contain_text("<b>危険テスト</b>")
+    expect(page.locator("#account-name b")).to_have_count(0)
+    expect(page.locator("#account-name")).to_have_text("<b>危険テスト</b> さん")
 
 
-def test_past_date_shows_create_error(page: Page):
+# ---- 予約 ----
+
+
+def test_reserve_without_login_goes_to_login_and_back(page: Page):
+    page.request.post(f"{URL}/signup", data=USER)
     page.goto(URL)
-
-    yesterday = (JST_TODAY - timedelta(days=1)).isoformat()
-    page.fill("#name", "テスト太郎")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", yesterday)
-    page.fill("#time", "10:00")
+    fill_reservation(page)
     page.get_by_role("button", name="予約する").click()
+    expect(page).to_have_url(f"{URL}/login?next=%2F")
 
+    page.fill("#email", USER["email"])
+    page.fill("#password", USER["password"])
+    page.get_by_role("button", name="ログイン").click()
+    expect(page).to_have_url(f"{URL}/")
+    expect(page.locator("#account-button")).to_be_visible()
+
+
+def test_reserve_and_duplicate(page: Page):
+    login_as(page)
+    page.goto(URL)
+    fill_reservation(page)
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#message")).to_have_text("予約しました")
+
+    # 同じ担当者・日時はもう予約できない
+    page.get_by_role("button", name="予約する").click()
+    expect(page.locator("#message")).to_have_text("この枠はすでに予約済みです")
+    
+def test_past_date_shows_create_error(page: Page):
+    login_as(page)
+    page.goto(URL)
+    yesterday = (JST_TODAY - timedelta(days=1)).isoformat()
+    fill_reservation(page, date=yesterday)
+    page.get_by_role("button", name="予約する").click()
     expect(page.locator("#message")).to_have_text("過去の日付は予約できません")
 
-
-def test_reservation_persists_after_reload(page: Page):
-    page.goto(URL)
-
-    page.fill("#name", "永続化テスト")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
-
-    expect(page.locator("#list")).to_contain_text("永続化テスト")
-
-    # ページを再読み込みしても DB から再取得して表示されること
-    page.reload()
-    expect(page.locator("#list")).to_contain_text("永続化テスト")
-
-
-def test_cancel_dismiss_keeps_reservation(page: Page):
-    # confirm ダイアログで「キャンセル」を押す設定
-    page.on("dialog", lambda dialog: dialog.dismiss())
-    page.goto(URL)
-
-    page.fill("#name", "キャンセル太郎")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
-
-    row = page.locator("#list li", has_text="キャンセル太郎")
-    row.get_by_role("button", name="キャンセル").click()
-
-    # 削除されずに一覧に残っていること
-    expect(page.locator("#list")).to_contain_text("キャンセル太郎")
     
-def test_empty_state_toggles_with_reservations(page: Page):
-    page.on("dialog", lambda dialog: dialog.accept())
-    page.goto(URL)
-
-    # 最初は予約0件なので「現在。予約はありません」が表示されていること
-    page.fill("#name", "空状態テスト")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
-
-    expect(page.locator("#list")).to_contain_text("空状態テスト")
-    expect(page.locator("#empty")).to_be_hidden()
-
-    # キャンセルして0件に戻ると再び表示されること
-    row = page.locator("#list li", has_text="空状態テスト")
-    row.get_by_role("button", name="キャンセル").click()
-
-    expect(page.locator("#empty")).to_be_visible()
-
-
 def test_invalid_time_shows_error_message(page: Page):
+    login_as(page)
     page.goto(URL)
-
-    page.fill("#name", "時刻エラーテスト")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "25:00")
+    fill_reservation(page, time="25:00")
     page.get_by_role("button", name="予約する").click()
-
     # サーバーの 422 エラーが、画面向けの日本語メッセージに変換されて表示されること
     expect(page.locator("#message")).to_have_text("時刻の入力形式を確認してください")
-    # エラー用のスタイル（error クラス）が付いていること
+    # エラー用のスタイル (error クラス) がついていること
     expect(page.locator("#message")).to_have_class("error")
-    # 予約は作られず、一覧は空のままであること
-    expect(page.locator("#empty")).to_be_visible()
 
+
+# ---- カレンダー ----
 
 def test_calendar_day_click_shows_slots(page: Page):
     page.goto(URL)
-
     page.locator(f'.cal-day[data-date="{TODAY}"]').click()
-
     expect(page.locator("#slot-title")).to_contain_text(TODAY)
     expect(page.locator("#slot-list .slot-btn")).to_have_count(12)
-
+    
 
 def test_calendar_slot_click_autofills_form(page: Page):
     page.goto(URL)
-
     page.locator(f'.cal-day[data-date="{TODAY}"]').click()
     page.locator("#slot-list .slot-btn", has_text="10:00").click()
-
     expect(page.locator("#instructor")).to_have_value("Ichikawa")
     expect(page.locator("#date")).to_have_value(TODAY)
     expect(page.locator("#time")).to_have_value("10:00")
-    expect(page.locator("#name")).to_be_focused()
+    # すぐに「予約する」を押せるように、ボタンにフォーカスが写る
+    expect(page.get_by_role("button", name="予約する")).to_be_focused()
 
 
 def test_booked_slot_is_disabled_in_calendar(page: Page):
+    login_as(page)
     page.goto(URL)
-
-    page.fill("#name", "カレンダー太郎")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", TODAY)
-    page.fill("#time", "10:00")
+    fill_reservation(page, date=TODAY)
     page.get_by_role("button", name="予約する").click()
     expect(page.locator("#message")).to_have_text("予約しました")
 
     page.locator(f'.cal-day[data-date="{TODAY}"]').click()
-
     expect(page.locator("#slot-list .slot-btn", has_text="10:00")).to_be_disabled()
     expect(page.locator("#slot-list .slot-btn", has_text="11:00")).to_be_enabled()
 
 
 def test_list_instructor_dropdown_10_options(page: Page):
     page.goto(URL)
-
     expect(page.locator("#cal-instructor option")).to_have_count(10)
     expect(page.locator("#instructor option")).to_have_count(10)
+ 
 
+# ---- 講師画面 ----
 
-def test_other_browser_cannot_see_my_reservation(page: Page, browser: Browser):
+def test_admin_page_shows_reservation_with_account_name(page: Page, browser: Browser):
+    login_as(page)
     page.goto(URL)
-    page.fill("#name", "自分だけ太郎")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
+    fill_reservation(page)
     page.get_by_role("button", name="予約する").click()
-    expect(page.locator("#list")).to_contain_text("自分だけ太郎")
-
-    # 別のブラウザ(保存領域が別)で開くと、予約は見えない
-    other = browser.new_context(timezone_id="Asia/Tokyo")
-    other_page = other.new_page()
-    other_page.goto(URL)
-    expect(other_page.locator("#list li")).to_have_count(0)
-    other.close()
-
-
-def test_admin_page_shows_all_reservations(page: Page, browser: Browser):
-    page.goto(URL)
-    page.fill("#name", "講師に見える太郎")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
-    expect(page.locator("#list")).to_contain_text("講師に見える太郎")
+    expect(page.locator("#message")).to_have_text("予約しました")
 
     other = browser.new_context(timezone_id="Asia/Tokyo")
     admin = other.new_page()
     admin.goto(f"{URL}/admin")
     admin.fill("#password", ADMIN_PASSWORD)
     admin.get_by_role("button", name="表示する").click()
-    expect(admin.locator("#rows")).to_contain_text("講師に見える太郎")
+    expect(admin.locator("#rows")).to_contain_text("予約一郎")
     other.close()
-
-
-def test_admin_cancel_removes_from_customer_list(page: Page, browser: Browser):
-    page.goto(URL)
-    page.fill("#name", "講師がキャンセル")
-    page.select_option("#instructor", "Ichikawa")
-    page.fill("#date", DATE_1)
-    page.fill("#time", "10:00")
-    page.get_by_role("button", name="予約する").click()
-    expect(page.locator("#list")).to_contain_text("講師がキャンセル")
-
-    # 講師画面からキャンセルする
-    other = browser.new_context(timezone_id="Asia/Tokyo")
-    admin = other.new_page()
-    admin.on("dialog", lambda dialog: dialog.accept())
-    admin.goto(f"{URL}/admin")
-    admin.fill("#password", ADMIN_PASSWORD)
-    admin.get_by_role("button", name="表示する").click()
-    expect(admin.locator("#rows")).to_contain_text("講師がキャンセル")
-    admin.locator("#rows tr", has_text="講師がキャンセル").get_by_role("button", name="キャンセル").click()
-    expect(admin.locator("#message")).to_contain_text("キャンセルしました")
-    other.close()
-
-    # 予約者の画面を再読み込みすると、一覧から消えている
-    page.reload()
-    page.wait_for_load_state("networkidle")
-    expect(page.locator("#list")).not_to_contain_text("講師がキャンセル")

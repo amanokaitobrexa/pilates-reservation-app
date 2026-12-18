@@ -1,0 +1,129 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from db import DATABASE_URL, get_conn
+
+URL = "http://127.0.0.1:8000"
+
+JST_TODAY = datetime.now(timezone(timedelta(hours=9))).date()
+DATE_1 = (JST_TODAY + timedelta(days=30)).isoformat()
+DATE_2 = (JST_TODAY + timedelta(days=31)).isoformat()
+
+USER = {
+    "name": "一覧次郎",
+    "email": "ui-my@example.com",
+    "password": "pilates-2026",
+    "purposes": [{"purpose": "refresh"}],
+}
+OTHER_USER = {
+    "name": "他人次郎",
+    "email": "ui-other@example.com",
+    "password": "pilates-2026",
+    "purposes": [{"purpose": "posture"}],
+}
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    return {**browser_context_args, "timezone_id": "Asia/Tokyo"}
+
+
+@pytest.fixture(autouse=True)
+def reset_db():
+    # 本番用の DB を誤って消さないための安全装置
+    assert "test" in DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
+    with get_conn() as conn:
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
+
+
+def login_as(page: Page, user=USER):
+    page.request.post(f"{URL}/signup", data=user)
+    page.request.post(f"{URL}/login", data={"email": user["email"], "password": user["password"]})
+
+
+def reserve(page: Page, date=DATE_1, time="10:00"):
+    # 画面を使わずに API で予約する
+    res = page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": date, "time": time})
+    assert res.status == 201
+
+
+def test_logged_out_goes_to_login_and_back(page: Page):
+    page.request.post(f"{URL}/signup", data=USER)
+    page.goto(f"{URL}/my-reservations")
+    expect(page).to_have_url(f"{URL}/login?next=%2Fmy-reservations")
+
+    page.fill("#email", USER["email"])
+    page.fill("#password", USER["password"])
+    page.get_by_role("button", name="ログイン").click()
+    expect(page).to_have_url(f"{URL}/my-reservations")
+
+
+def test_shows_empty_state(page: Page):
+    login_as(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#empty")).to_be_visible()
+    expect(page.locator("#list li")).to_have_count(0)
+
+
+def test_shows_my_reservations_in_date_order(page: Page):
+    login_as(page)
+    reserve(page, date=DATE_2, time="11:00")
+    reserve(page, date=DATE_1, time="10:00")
+    page.goto(f"{URL}/my-reservations")
+
+    rows = page.locator("#list li")
+    expect(rows).to_have_count(2)
+    expect(rows.nth(0)).to_contain_text(f"{DATE_1} 10:00")
+    expect(rows.nth(1)).to_contain_text(f"{DATE_2} 11:00")
+    expect(rows.nth(0)).to_contain_text("担当：Ichikawa")
+    expect(page.locator("#empty")).to_be_hidden()
+
+
+def test_does_not_show_other_users_reservations(page: Page, browser: Browser):
+    other = browser.new_context(timezone_id="Asia/Tokyo")
+    other_page = other.new_page()
+    login_as(other_page, OTHER_USER)
+    reserve(other_page)
+    other.close()
+
+    login_as(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#empty")).to_be_visible()
+
+
+def test_cancel_removes_reservation(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+
+    page.locator("#list li", has_text=DATE_1).get_by_role("button", name="キャンセル").click()
+    expect(page.locator("#message")).to_have_text("キャンセルしました")
+    expect(page.locator("#list li")).to_have_count(0)
+    expect(page.locator("#empty")).to_be_visible()
+
+    # 再読み込みしても戻ってこない(DB から消えている)
+    page.reload()
+    expect(page.locator("#empty")).to_be_visible()
+
+
+def test_cancel_dismiss_keeps_reservation(page: Page):
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+
+    page.locator("#list li", has_text=DATE_1).get_by_role("button", name="キャンセル").click()
+    expect(page.locator("#list li")).to_have_count(1)
+
+
+def test_menu_link_opens_my_reservations(page: Page):
+    login_as(page)
+    reserve(page)
+    page.goto(URL)
+    page.locator("#account-button").click()
+    page.get_by_role("link", name="予約しているレッスン").click()
+    expect(page).to_have_url(f"{URL}/my-reservations")
+    expect(page.locator("#list li")).to_have_count(1)
