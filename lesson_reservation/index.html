@@ -548,6 +548,10 @@
         date: document.getElementById("date").value,
         time: document.getElementById("time").value,
       };
+      // 送る前に、内容を見せて確認する。「キャンセル」なら何もしない
+      if (!confirm(`${body.date} ${body.time} (担当：${body.instructor})\nこの内容で予約を確定しますか？`)) {
+        return;
+      }
       const res = await fetch("/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
