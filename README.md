@@ -10,9 +10,11 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 ## 主な特徴
 
-- 予約の登録・一覧・キャンセル（PostgreSQL に永続化）
+- アカウント登録・ログイン・ログアウト（予約はアカウントに紐づく）
+- 予約の登録・自分の予約の一覧・キャンセル（PostgreSQL に永続化）
 - 入力チェック（文字数、実在する日付、過去日の禁止、時刻の形式）と、重複予約の防止（DB の UNIQUE 制約）
-- テスト：API 56 件（pytest）と画面 14 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
+- セキュリティ：パスワードは argon2 でハッシュ化、セッションは HttpOnly・Secure・SameSite の Cookie、ログイン後の戻り先は自サイト内のみ許可
+- テスト：API 75 件（pytest）と画面 30 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
 - CI（GitHub Actions）で PostgreSQL を立てて自動テストし、HTML レポートを Artifacts に出力
 - Docker Compose でアプリと DB をまとめて起動
 
@@ -20,37 +22,53 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 ![予約画面](docs/screenshot.png)
 
-![API テストレポート（56 件）](docs/test-report-api.png)
+![API テストレポート](docs/test-report-api.png)
 
-![画面テストレポート（14 件）](docs/test-report-ui.png)
+![画面テストレポート](docs/test-report-ui.png)
 
 ![CI の実行結果](docs/ci-passed.png)
 
 ## 機能
 
-- 予約の登録
-- 予約一覧の表示
-- 予約のキャンセル
+### 予約者
+- 予約ページとカレンダーは、ログインしなくても見られる
 - 月カレンダーで空き状況（○：空きあり／△：残りわずか／×：満席）を確認でき、日付をクリックすると時間帯を表示
 - 空き時間帯をクリックすると、予約フォームの担当・日付・時刻に自動入力
-- 予約一覧は、この端末で予約したものだけが表示される（予約時に発行される合言葉で管理）
-- 講師用の画面（/admin）で、全件の確認とキャンセルができる
 - 担当者は 10 人からプルダウンで選択
+- 予約にはログインが必要。未ログインで予約しようとするとログイン画面へ移り、ログイン後に元のページへ戻る
+- 新規登録では、名前・メールアドレス・パスワード・利用目的（複数選択、「その他」は内容を記入）を入力
+- 右上のアイコンからメニューを開き、「予約しているレッスン」の一覧とキャンセル、ログアウトができる
 
+### 講師
+- 講師用の画面（/admin）で、全件の確認とキャンセルができる
+  
 ## 入力ルール
+
+### 予約
+
+| 項目 | ルール | 違反時 |
+|---|---|---|
+| ログイン | 予約・一覧・キャンセルにはログインが必要 | 401 |
+| 担当者 | 1〜20文字。空白のみは不可（前後の空白は削除） | 422 |
+| 日付 | `YYYY-MM-DD` 形式で、存在する日付かつ今日以降（日本時間） | 422 |
+| 時刻 | `HH:MM` 形式（00:00〜23:59） | 422 |
+| 重複 | 同じ担当者・同じ日付・同じ時刻の予約は1件まで | 409 |
+| キャンセル | 存在しない予約、または他の人の予約は 404 | 404 |
+
+### アカウント登録
 
 | 項目 | ルール | 違反時 |
 |---|---|---|
 | 名前 | 1〜20文字。空白のみは不可（前後の空白は削除） | 422 |
-| 担当者 | 1〜20文字。空白のみは不可（前後の空白は削除） | 422 |
-| 日付 | `YYYY-MM-DD` 形式で、存在する日付かつ今日以降 | 422 |
-| 時刻 | `HH:MM` 形式（00:00〜23:59） | 422 |
-| 重複 | 同じ担当者・同じ日付・同じ時刻の予約は1件まで | 409 |
-| キャンセル | 存在しない予約 ID は 404 | 404 |
+| メールアドレス | メールアドレスの形式。大文字・小文字は区別しない | 422 |
+| メールアドレスの重複 | 登録済みのアドレスは使えない | 409 |
+| パスワード | 8〜128文字 | 422 |
+| 利用目的 | 1つ以上選ぶ。同じ目的の重複は不可 | 422 |
+| その他の内容 | 「その他」を選んだときだけ記入（100文字まで） | 422 |
 
 ## 使用技術
 
-Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / pytest / Playwright / Docker / GitHub Actions / HTML・JavaScript
+Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / argon2-cffi / pytest / Playwright / Docker / GitHub Actions / HTML・JavaScript
 
 ## 起動方法
 
@@ -95,7 +113,7 @@ docker compose up --build
 ## 公開（デプロイ）
 - 公開先：Render（Docker の Web Service + PostgreSQL）
 - 手順の要約：DB を作る → schema.sql を流す → Web Service を作る → 環境変数を設定する
-- 環境変数：`DATABASE_URL`（DB の接続先）、`ADMIN_PASSWORD`（講師画面のパスワード）、`PORT`（8000）
+- 環境変数：`DATABASE_URL`（DB の接続先）、`ADMIN_PASSWORD`（講師画面のパスワード）、`COOKIE_SECURE`（`true` で Cookie を HTTPS のときだけ送る）、`PORT`（8000）
 - main にマージすると自動で再デプロイされる
 
 ## テストの実行
@@ -105,14 +123,15 @@ API のテストは、サーバーなしで実行できます。
 ```bash
 export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/reservations_test"
 cd lesson_reservation
-python3 -m pytest test_lesson.py -v
+python3 -m pytest test_lesson.py test_accounts.py -v
 ```
 
 画面のテストは、**サーバーを起動した状態**で実行します。
 
 ```bash
+export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/reservations_test"
 cd lesson_reservation
-python3 -m pytest test_ui_lesson.py -v
+python3 -m pytest test_ui_lesson.py test_ui_accounts.py test_ui_my_reservations.py -v
 ```
 
 ### HTML レポート
@@ -130,7 +149,7 @@ CI でも同じレポートを作成し、GitHub の実行結果（Artifacts の
 ## テストの設計
 
 - **同値分割**：正常な値・異常な値のグループごとに代表値を確認
-- **境界値分析**：名前・担当者の文字数（0 / 1 / 20 / 21 文字）、時刻（00:00 / 23:59 / 24:00）、日付（前日 / 当日）
+- **境界値分析**：名前・担当者の文字数（0 / 1 / 20 / 21 文字）、パスワードの文字数（7 / 8 文字）、時刻（00:00 / 23:59 / 24:00）、日付（前日 / 当日）
 - **デシジョンテーブル**：重複判定（担当者・日付・時刻の組み合わせ）
 
 詳しい設計・AI生成テストケースのレビュー記録は [TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md) にまとめています。
