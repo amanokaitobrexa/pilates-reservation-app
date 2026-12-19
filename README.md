@@ -65,6 +65,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 | パスワード | 8〜128文字 | 422 |
 | 利用目的 | 1つ以上選ぶ。同じ目的の重複は不可 | 422 |
 | その他の内容 | 「その他」を選んだときだけ記入（100文字まで） | 422 |
+
 ## 使用技術
 
 Python 3.13 / FastAPI / Pydantic / PostgreSQL 18 / psycopg / argon2-cffi / pytest / Playwright / Docker / GitHub Actions / HTML・JavaScript
