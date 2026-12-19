@@ -125,6 +125,7 @@ def test_reserve_without_login_goes_to_login_and_back(page: Page):
 
 
 def test_reserve_and_duplicate(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
     login_as(page)
     page.goto(URL)
     fill_reservation(page)
@@ -134,8 +135,39 @@ def test_reserve_and_duplicate(page: Page):
     # 同じ担当者・日時はもう予約できない
     page.get_by_role("button", name="予約する").click()
     expect(page.locator("#message")).to_have_text("この枠はすでに予約済みです")
+
+
+def test_confirm_dialog_shows_details_and_reserves(page: Page):
+    messages = []
+
+    def accept(dialog):
+        messages.append(dialog.message)
+        dialog.accept()
+
+    page.on("dialog", accept)
+    login_as(page)
+    page.goto(URL)
+    fill_reservation(page)
+    page.get_by_role("button", name="予約する").click()
+
+    expect(page.locator("#message")).to_have_text("予約しました")
+    # ダイアログに、予約する内容が表示されていること
+    assert messages == [f"{DATE_1} 10:00 (担当：Ichikawa)\nこの内容で予約を確定しますか？"]
+
+
+def test_confirm_dialog_dismiss_does_not_reserve(page: Page):
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    login_as(page)
+    page.goto(URL)
+    fill_reservation(page)
+    page.get_by_role("button", name="予約する").click()
+
+    # メッセージは出ず、予約も作られていないこと
+    expect(page.locator("#message")).to_be_empty()
+    assert page.request.get(f"{URL}/reservations").json() == []
     
 def test_past_date_shows_create_error(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
     login_as(page)
     page.goto(URL)
     yesterday = (JST_TODAY - timedelta(days=1)).isoformat()
@@ -145,6 +177,7 @@ def test_past_date_shows_create_error(page: Page):
 
     
 def test_invalid_time_shows_error_message(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
     login_as(page)
     page.goto(URL)
     fill_reservation(page, time="25:00")
@@ -176,6 +209,7 @@ def test_calendar_slot_click_autofills_form(page: Page):
 
 
 def test_booked_slot_is_disabled_in_calendar(page: Page):
+    page.on("dialog", lambda dialog: dialog.accept())
     login_as(page)
     page.goto(URL)
     fill_reservation(page, date=TODAY)
@@ -196,6 +230,7 @@ def test_list_instructor_dropdown_10_options(page: Page):
 # ---- 講師画面 ----
 
 def test_admin_page_shows_reservation_with_account_name(page: Page, browser: Browser):
+    page.on("dialog", lambda dialog: dialog.accept())
     login_as(page)
     page.goto(URL)
     fill_reservation(page)
