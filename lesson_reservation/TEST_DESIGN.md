@@ -58,9 +58,9 @@
 | メール・重複 | 登録済みのアドレス | 409 | `test_signup_duplicate_email_returns_409` |
 | メール・大文字小文字 | `PilaJiro@Example.com` と `pilajiro@example.com` | 同じアドレスとして扱う | `test_signup_email_is_case_insensitive`, `test_login_is_case_insensitive` |
 | 利用目的・0個 | `[]` | 422 | `test_signup_empty_purposes_returns_422` |
+| 利用目的・複数 | 2個以上 | 201 | `test_signup_with_multiple_purposes_returns_201` |
 | 名前・上限 / 上限+1 | 20文字 / 21文字 | 201 / 422 | `test_signup_name_length_boundary` |
 | 利用目的・重複 | 同じ目的を2回 | 422 | `test_signup_duplicate_purposes_returns_422` |
-| 利用目的・重複 | 同じ目的を2回 | 422 | **未作成**（4-5 参照） |
 
 ### 4-2. 「その他」と記入内容（デシジョンテーブル）
 

@@ -184,10 +184,9 @@ def test_signup_name_length_boundary(name, expected):
 
 
 def test_signup_detail_without_other_returns_422():
-    purposes = [{"purpose": "refresh"}, {"detail": "リハビリ"}]
+    purposes = [{"purpose": "refresh", "detail": "リハビリ"}]
     res = client.post("/signup", json={**SIGNUP, "purposes": purposes})
-    assert res.status_code ==422
-
+    assert res.status_code == 422
 
 def test_signup_duplicate_purposes_returns_422():
     purposes = [{"purpose": "refresh"}, {"purpose": "refresh"}]
