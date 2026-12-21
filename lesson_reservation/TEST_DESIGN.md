@@ -1,15 +1,18 @@
 # テスト設計の記録（AI 生成ケースのレビュー）
 
 仕様だけを AI に渡してテストケース（TC-01〜TC-32）を生成させ、同値分割・境界値分析・デシジョンテーブルの観点でレビューした記録です。
-> 2026-12 にアカウント機能を追加し、予約時の「名前」入力を廃止しました。名前の文字数ルールはアカウント登録に移り、予約の名前に関するテストは削除しています（下表で ~~取り消し線~~ の行）。アカウント機能の設計は「4. アカウント機能のテスト設計」にまとめています。## 1. 既存テストでカバー済み
+
+> 2026-12 にアカウント機能を追加し、予約時の「名前」入力を廃止しました。名前の文字数ルールはアカウント登録に移り、予約の名前に関するテストは削除しています（下表で ~~取り消し線~~ の行）。アカウント機能の設計は「4. アカウント機能のテスト設計」にまとめています。
+
+## 1. 既存テストでカバー済み
 
 | ID | 観点 | 対応するテスト |
 |---|---|---|
 | TC-01 | 正常系（基本） | `test_create_reservation` |
 | TC-02 | 名前・下限-1（0文字） | ~~`test_empty_name_returns_422`~~ 削除（名前入力を廃止） |
-| TC-04 | 名前・上限（20文字） | `test_20_letters_name_returns_201` |
-| TC-05 | 名前・上限+1（21文字） | `test_too_long_name_returns_422` |
-| TC-06 | 名前・半角空白のみ | `test_whitespace_only_name_returns_422` |
+| TC-04 | 名前・上限（20文字） | ~~`test_20_letters_name_returns_201`~~ 削除（名前入力を廃止） |
+| TC-05 | 名前・上限+1（21文字） | ~~`test_too_long_name_returns_422`~~ 削除（名前入力を廃止） |
+| TC-06 | 名前・半角空白のみ | ~~`test_whitespace_only_name_returns_422`~~ 削除（名前入力を廃止） |
 | TC-09 | 担当者・下限-1（0文字） | `test_empty_instructor_returns_422` |
 | TC-16, 17 | 時刻・下限/上限（00:00, 23:59） | `test_valid_time_returns_201` |
 | TC-19 | 時刻・分上限+1（10:60） | `test_invalid_time_returns_422` |
@@ -21,8 +24,8 @@
 
 | ID | 観点 | 判断・対応 | 対応するテスト |
 |---|---|---|---|
-| TC-03 | 名前・下限（1文字） | 境界値として追加 | `test_1_letter_name_returns_201` |
-| TC-07 | 名前・全角空白のみ | 回帰テストとして追加 | `test_fullwidth_space_only_name_returns_422` |
+| TC-03 | 名前・下限（1文字） | 境界値として追加 | ~~`test_1_letter_name_returns_201`~~ 削除（名前入力を廃止） |
+| TC-07 | 名前・全角空白のみ | 回帰テストとして追加 | ~~`test_fullwidth_space_only_name_returns_422`~~ 削除（名前入力を廃止） |
 | TC-11 | 担当者・空白のみ | 回帰テストとして追加 | `test_whitespace_only_instructor_returns_422` |
 | TC-12 | 担当者・上限文字数 | 名前と揃えて上限20文字に仕様決定・実装。その後、担当者は登録済みの 10 人から選ぶ方式に変更 | `test_too_long_instructor_returns_422`, `test_unregisted_instructor_returns_422` |
 | TC-13 | 日付・異常形式 | parametrize で追加 | `test_malformed_date_returns_422` |
@@ -51,9 +54,9 @@
 |---|---|---|---|
 | パスワード・下限-1 | 7文字 | 422 | `test_signup_short_password_returns_422` |
 | パスワード・下限 | 8文字 | 201 | `test_signup_password_8_chars_returns_201` |
-| メール・形式違い | `not-an-email` | 422 | `test_signup_invalid_email_returns_422` |
+| メール・形式違い | `abc` | 422 | `test_signup_invalid_email_returns_422` |
 | メール・重複 | 登録済みのアドレス | 409 | `test_signup_duplicate_email_returns_409` |
-| メール・大文字小文字 | `Hanako@Example.com` と `hanako@example.com` | 同じアドレスとして扱う | `test_signup_email_is_case_insensitive`, `test_login_is_case_insensitive` |
+| メール・大文字小文字 | `PilaJiro@Example.com` と `pilajiro@example.com` | 同じアドレスとして扱う | `test_signup_email_is_case_insensitive`, `test_login_is_case_insensitive` |
 | 利用目的・0個 | `[]` | 422 | `test_signup_empty_purposes_returns_422` |
 | 利用目的・複数 | 2個以上 | 201 | `test_signup_with_multiple_purposes_returns_201` |
 | 名前・上限 / 上限+1 | 20文字 / 21文字 | 201 / 422 | **未作成**（4-5 参照） |
