@@ -59,8 +59,8 @@
 | メール・大文字小文字 | `PilaJiro@Example.com` と `pilajiro@example.com` | 同じアドレスとして扱う | `test_signup_email_is_case_insensitive`, `test_login_is_case_insensitive` |
 | 利用目的・0個 | `[]` | 422 | `test_signup_empty_purposes_returns_422` |
 | 利用目的・複数 | 2個以上 | 201 | `test_signup_with_multiple_purposes_returns_201` |
-| 名前・上限 / 上限+1 | 20文字 / 21文字 | 201 / 422 | **未作成**（4-5 参照） |
-| 利用目的・重複 | 同じ目的を2回 | 422 | **未作成**（4-5 参照） |
+| 名前・上限 / 上限+1 | 20文字 / 21文字 | 201 / 422 | `test_signup_name_length_boundary` |
+| 利用目的・重複 | 同じ目的を2回 | 422 | `test_signup_duplicate_purposes_returns_422` |
 
 ### 4-2. 「その他」と記入内容（デシジョンテーブル）
 
@@ -69,7 +69,7 @@
 | 条件：「その他」を選んだ | Y | Y | N | N |
 | 条件：内容を記入した | Y | N | Y | N |
 | 結果 | 201 | 422 | 422 | 201 |
-| 対応するテスト | `test_signup_with_multiple_purposes_returns_201` | `test_signup_other_without_detail_returns_422` | **未作成**（4-5 参照） | `test_signup_returns_201_without_password` |
+| 対応するテスト | `test_signup_with_multiple_purposes_returns_201` | `test_signup_other_without_detail_returns_422` | `test_signup_detail_without_other_returns_422` | `test_signup_returns_201_without_password` |
 
 空白だけの記入は「記入なし」として扱います（ルール2 と同じ）。
 
@@ -99,7 +99,7 @@
 
 ### 4-5. 設計の整理で見つかった未作成のテスト
 
-テスト設計を表にまとめたことで、次の 3 つのテストがないことに気づきました。今後追加します。
+テスト設計を表にまとめたことで、次の 3 つのテストがないことに気づき、追加しました（実装はすでにあったため、最初から成功。入力チェックを一時的に外すと失敗することを確認済み）。
 
 | 観点 | 期待 |
 |---|---|
