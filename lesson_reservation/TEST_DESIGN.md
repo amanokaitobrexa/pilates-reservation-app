@@ -1,13 +1,12 @@
 # テスト設計の記録（AI 生成ケースのレビュー）
 
 仕様だけを AI に渡してテストケース（TC-01〜TC-32）を生成させ、同値分割・境界値分析・デシジョンテーブルの観点でレビューした記録です。
-
-## 1. 既存テストでカバー済み
+> 2026-12 にアカウント機能を追加し、予約時の「名前」入力を廃止しました。名前の文字数ルールはアカウント登録に移り、予約の名前に関するテストは削除しています（下表で ~~取り消し線~~ の行）。アカウント機能の設計は「4. アカウント機能のテスト設計」にまとめています。## 1. 既存テストでカバー済み
 
 | ID | 観点 | 対応するテスト |
 |---|---|---|
 | TC-01 | 正常系（基本） | `test_create_reservation` |
-| TC-02 | 名前・下限-1（0文字） | `test_empty_name_returns_422` |
+| TC-02 | 名前・下限-1（0文字） | ~~`test_empty_name_returns_422`~~ 削除（名前入力を廃止） |
 | TC-04 | 名前・上限（20文字） | `test_20_letters_name_returns_201` |
 | TC-05 | 名前・上限+1（21文字） | `test_too_long_name_returns_422` |
 | TC-06 | 名前・半角空白のみ | `test_whitespace_only_name_returns_422` |
@@ -25,7 +24,7 @@
 | TC-03 | 名前・下限（1文字） | 境界値として追加 | `test_1_letter_name_returns_201` |
 | TC-07 | 名前・全角空白のみ | 回帰テストとして追加 | `test_fullwidth_space_only_name_returns_422` |
 | TC-11 | 担当者・空白のみ | 回帰テストとして追加 | `test_whitespace_only_instructor_returns_422` |
-| TC-12 | 担当者・上限文字数 | 名前と揃えて上限20文字に仕様決定・実装 | `test_20_letters_instructor_returns_201`, `test_too_long_instructor_returns_422` |
+| TC-12 | 担当者・上限文字数 | 名前と揃えて上限20文字に仕様決定・実装。その後、担当者は登録済みの 10 人から選ぶ方式に変更 | `test_too_long_instructor_returns_422`, `test_unregisted_instructor_returns_422` |
 | TC-13 | 日付・異常形式 | parametrize で追加 | `test_malformed_date_returns_422` |
 | TC-14 | 日付・存在しない日付 | **バグ発見**（2099-02-30 等が通っていた）→ 修正して追加 | `test_nonexistent_date_returns_422`, `test_leap_day_returns_201` |
 | TC-15 | 日付・過去日 | 過去日は不可（422）に仕様決定・実装 | `test_past_date_returns_422`, `test_yesterday_returns_422`, `test_today_returns_201` |
@@ -41,3 +40,66 @@
 | TC-10 | 担当者・下限（1文字） | 名前と同じバリデーション仕組みのため省略 |
 | TC-25〜28 | 重複（2項目以上異なる） | 重複判定は AND 条件のため、1項目違い（TC-22〜24）で十分であり冗長 |
 | TC-32 | 必須項目の欠落 | Pydantic の標準バリデーションに委任するため見送り |
+
+## 4. アカウント機能のテスト設計
+
+アカウント登録・ログイン・予約の権限について、同値分割・境界値分析・デシジョンテーブルと、セキュリティの観点でテストを設計しました。
+
+### 4-1. 登録の入力チェック（同値分割・境界値分析）
+
+| 観点 | 値 | 期待 | 対応するテスト |
+|---|---|---|---|
+| パスワード・下限-1 | 7文字 | 422 | `test_signup_short_password_returns_422` |
+| パスワード・下限 | 8文字 | 201 | `test_signup_password_8_chars_returns_201` |
+| メール・形式違い | `not-an-email` | 422 | `test_signup_invalid_email_returns_422` |
+| メール・重複 | 登録済みのアドレス | 409 | `test_signup_duplicate_email_returns_409` |
+| メール・大文字小文字 | `Hanako@Example.com` と `hanako@example.com` | 同じアドレスとして扱う | `test_signup_email_is_case_insensitive`, `test_login_is_case_insensitive` |
+| 利用目的・0個 | `[]` | 422 | `test_signup_empty_purposes_returns_422` |
+| 利用目的・複数 | 2個以上 | 201 | `test_signup_with_multiple_purposes_returns_201` |
+| 名前・上限 / 上限+1 | 20文字 / 21文字 | 201 / 422 | **未作成**（4-5 参照） |
+| 利用目的・重複 | 同じ目的を2回 | 422 | **未作成**（4-5 参照） |
+
+### 4-2. 「その他」と記入内容（デシジョンテーブル）
+
+| | ルール1 | ルール2 | ルール3 | ルール4 |
+|---|---|---|---|---|
+| 条件：「その他」を選んだ | Y | Y | N | N |
+| 条件：内容を記入した | Y | N | Y | N |
+| 結果 | 201 | 422 | 422 | 201 |
+| 対応するテスト | `test_signup_with_multiple_purposes_returns_201` | `test_signup_other_without_detail_returns_422` | **未作成**（4-5 参照） | `test_signup_returns_201_without_password` |
+
+空白だけの記入は「記入なし」として扱います（ルール2 と同じ）。
+
+### 4-3. 予約の権限（デシジョンテーブル）
+
+| | ルール1 | ルール2 | ルール3 | ルール4 |
+|---|---|---|---|---|
+| 条件：ログインしている | N | Y | Y | —（講師） |
+| 条件：自分の予約 | — | Y | N | — |
+| 結果：キャンセル | 401 | 成功 | 404 | 成功 |
+| 対応するテスト | `test_cancel_without_login_returns_401` | `test_cancel_frees_slot` | `test_other_user_cannot_cancel` | 画面テスト（講師画面からキャンセル） |
+
+他人の予約を 403 ではなく 404 にしているのは、その ID の予約が存在すること自体を他人に知らせないためです。
+
+### 4-4. セキュリティの観点
+
+| 観点 | 確かめていること | 対応するテスト |
+|---|---|---|
+| パスワードの保存 | DB に平文で保存されない（argon2 のハッシュ） | `test_password_is_not_stored_as_plain_text` |
+| セッションの保存 | トークンが DB に平文で保存されない（SHA-256） | `test_session_token_is_not_stored_as_plain_text` |
+| Cookie | HttpOnly が付いている（JavaScript から読めない） | `test_login_cookie_is_httponly` |
+| ログインの失敗理由 | メール違い・パスワード違いで同じ 401 を返す（登録の有無を推測させない） | `test_login_wrong_password_returns_401`, `test_login_unknown_email_returns_same_401` |
+| セッションの期限 | 期限切れのセッションは 401 | `test_expired_session_returns_401` |
+| ログアウト | DB のセッションも削除される | `test_logout_deletes_session_row` |
+| 戻り先の検証 | `next` に外部サイトを指定しても、自サイトのトップへ戻る | `test_login_ignores_external_next`（画面） |
+| XSS | アカウント名の `<b>` などが HTML として解釈されない | `test_account_name_is_shown_as_text_not_html`（画面） |
+
+### 4-5. 設計の整理で見つかった未作成のテスト
+
+テスト設計を表にまとめたことで、次の 3 つのテストがないことに気づきました。今後追加します。
+
+| 観点 | 期待 |
+|---|---|
+| 名前の境界値（20文字 / 21文字） | 201 / 422 |
+| 「その他」以外で内容を記入（4-2 ルール3） | 422 |
+| 同じ利用目的の重複 | 422 |
