@@ -172,3 +172,24 @@ def test_expired_session_returns_401():
     with get_conn() as conn:
         conn.execute("UPDATE sessions SET expires_at = now() - interval '1 second'")
     assert client.get("/me").status_code == 401
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("あ" * 20, 201),
+    ("あ" * 21, 422),
+])
+def test_signup_name_length_boundary(name, expected):
+    res = client.post("/signup", json={**SIGNUP, "name": name})
+    assert res.status_code == expected
+
+
+def test_signup_detail_without_other_returns_422():
+    purposes = [{"purpose": "refresh"}, {"detail": "リハビリ"}]
+    res = client.post("/signup", json={**SIGNUP, "purposes": purposes})
+    assert res.status_code ==422
+
+
+def test_signup_duplicate_purposes_returns_422():
+    purposes = [{"purpose": "refresh"}, {"purpose": "refresh"}]
+    res = client.post("/signup", json={**SIGNUP, "purposes": purposes})
+    assert res.status_code == 422
