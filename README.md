@@ -24,7 +24,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 ![予約しているレッスンの画面](docs/my-reservations.png)
 
-![API テストレポート（75 件）](docs/test-report-api.png)
+![API テストレポート（79 件）](docs/test-report-api.png)
 
 ![画面テストレポート（32 件）](docs/test-report-ui.png)
 
@@ -142,7 +142,7 @@ python3 -m pytest test_ui_lesson.py test_ui_accounts.py test_ui_my_reservations.
 
 ```bash
 cd lesson_reservation
-python3 -m pytest test_lesson.py --html=report-api.html --self-contained-html
+python3 -m pytest test_lesson.py test_accounts.py --html=report-api.html --self-contained-html
 open report-api.html
 ```
 
