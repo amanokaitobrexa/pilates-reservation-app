@@ -6,7 +6,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 **公開 URL**：<https://pilates-reservation-app.onrender.com>
 
-無料プランのため、初回表示に 1 分ほどかかることがあります。
+> ※ Render の無料プランのため、しばらくアクセスがないと初回の表示に 1 分ほどかかることがあります。
 
 ## 主な特徴
 
