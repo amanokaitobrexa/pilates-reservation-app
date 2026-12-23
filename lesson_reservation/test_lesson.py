@@ -287,3 +287,15 @@ def test_admin_list_returns_all_reservations():
     assert len(res.json()) == 2
     
     assert res.json()[0]["name"] == USER["name"]
+
+
+def test_admin_list_includes_customer_info():
+    client.post("/reservations", json=BODY)
+    switch_user(OTHER_USER)
+    client.post("/reservations", json={**BODY, "time": "11:00"})
+
+    first, second = client.get("/admin/reservations", headers=ADMIN_HEADERS).json()
+    assert first["email"] == USER["email"]
+    assert second["email"] == OTHER_USER["email"]
+    # 予約者ごとにまとめるための ID は、人によって違う
+    assert first["user_id"] != second["user_id"]

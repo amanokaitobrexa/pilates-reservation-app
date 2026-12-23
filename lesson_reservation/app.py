@@ -146,7 +146,8 @@ def admin_list_reservations(x_admin_password: str | None = Header(default=None))
     with get_conn() as conn:
         return conn.execute(
             """
-            SELECT reservations.id, users.name, reservations.instructor, reservations.date::text, reservations.time
+            SELECT reservations.id, reservations.user_id, users.name, users.email,
+            reservations.instructor, reservations.date::text, reservations.time
             FROM reservations
             JOIN users ON users.id = reservations.user_id
             ORDER BY reservations.date, reservations.time

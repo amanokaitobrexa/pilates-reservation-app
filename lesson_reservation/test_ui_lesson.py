@@ -244,3 +244,42 @@ def test_admin_page_shows_reservation_with_account_name(page: Page, browser: Bro
     admin.get_by_role("button", name="表示する").click()
     expect(admin.locator("#rows")).to_contain_text("予約一郎")
     other.close()
+
+
+def test_admin_page_groups_reservations_by_customer(page: Page):
+    # 名前が同じでも、アカウントが違えば別の人としてまとめる
+    same_name = {**USER, "email": "ui-lesson-2@example.com"}
+    login_as(page)
+    for time in ["10:00", "12:00"]:
+        page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": time})
+    login_as(page, same_name)
+    page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": "11:00"})
+
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    page.get_by_role("button", name="予約者ごと").click()
+
+    customers = page.locator(".customer")
+    expect(customers).to_have_count(2)
+    expect(customers.nth(0)).to_contain_text("予約一郎 さん (2件)")
+    expect(customers.nth(0)).to_contain_text("ui-lesson@example.com")
+    
+    expect(customers.nth(0).locator("tbody tr")).to_have_count(2)
+    expect(customers.nth(1)).to_contain_text("予約一郎 さん (1件)")
+    expect(customers.nth(1)).to_contain_text("ui-lesson-2@example.com")
+
+def test_admin_can_cancel_in_customer_view(page: Page):
+    login_as(page)
+    page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": "10:00"})
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    page.get_by_role("button", name="予約者ごと").click()
+
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.locator(".customer").get_by_role("button", name="キャンセル").click()
+    expect(page.locator("#message")).to_have_text("キャンセルしました")
+    # キャンセルしても「予約者ごと」の表示のまま、予約だけが消える
+    expect(page.locator(".customer")).to_have_count(0)
+    expect(page.locator("#empty")).to_be_visible()
