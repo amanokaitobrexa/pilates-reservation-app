@@ -566,6 +566,10 @@
       const errorText = errorTextFrom(data.detail);
       showMessage(res.ok ? "予約しました" : errorText, !res.ok);
       loadCalendar();
+      // 予約できた時だけ、サーバーが返した内容で完了を知らせる
+      if (res.ok) {
+        alert(`予約が完了しました\n${data.date} ${data.time} (担当：${data.instructor})`);
+      }
     });
 
     const FIELD_LABELS = { instructor: "担当者", date: "日付", time: "時刻"}
