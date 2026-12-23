@@ -37,6 +37,13 @@
         cursor: pointer;
       }
       button.primary { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
+      button.tab { border-color: #e5ded4; color: #556b5d; }
+      button.tab[aria-pressed="true"] { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
+      #view-switch { margin-top: 16px; }
+      .customer {margin-top: 28px; }
+      .customer h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+      .customer .email { font-size: 0.85rem; color: #76726b; margin: 4px 0 0; }
+      .customer table { margin-top: 8px; }
       table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.92rem; }
       th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5ded4; }
       #message { margin: 12px 0 0; color: #556b5d; }
@@ -53,18 +60,37 @@
         <button id="login-btn" class="primary" type="button">表示する</button>
       </div>
       <p id="message"></p>
-      <table>
+      <div id="view-switch" class="row" style="display: none;">
+        <button id="view-date" class="tab" type="button">日付順</button>
+        <button id="view-customer" class="tab" type="button">予約者ごと</button>
+      </div>
+      <table id="date-view">
         <thead>
           <tr><th>日付</th><th>時間</th><th>担当</th><th>お客様</th><th></th></tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>
+      <div id="customer-view" style="display: none;"></div>
       <p id="empty" style="display: none;">予約はありません</p>
     </div>
   </div>
 
+  <template id="customer-template">
+    <section class="customer">
+      <h2></h2>
+      <p class="email"></p>
+      <table>
+        <thead>
+          <tr><th>日付</th><th>時間</th><th>担当</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </template>
   <script>
     let adminPassword = "";
+    let items = [];
+    let view = "date";
 
     function showMessage(text, isError = false) {
       const msg = document.getElementById("message");
@@ -80,26 +106,67 @@
         showMessage("パスワードが違います", true);
         return;
       }
-      const items = await res.json();
-      const tbody = document.getElementById("rows");
-      tbody.replaceChildren();
-      document.getElementById("empty").style.display = items.length === 0 ? "block" : "none";
+      items = await res.json();
+      document.getElementById("view-switch").style.display = "flex";
+      render();
+    }
 
-      for (const r of items) {
-        const tr = document.createElement("tr");
-        for (const value of [r.date, r.time, r.instructor, r.name]) {
-          const td = document.createElement("td");
-          td.textContent = value;
-          tr.append(td);
-        }
-        const actionTd = document.createElement("td");
-        const btn = document.createElement("button");
-        btn.textContent = "キャンセル";
-        btn.addEventListener("click", () => cancelAny(r.id));
-        actionTd.append(btn);
-        tr.append(actionTd);
-        tbody.append(tr);
+    // １件分の行を作る (values は表示する列の値)
+    function createRow(r, values) {
+      const tr = document.createElement("tr");
+      for (const value of values) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.append(td);
       }
+      const actionTd = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.textContent = "キャンセル";
+      btn.addEventListener("click", () => cancelAny(r.id));
+      actionTd.append(btn);
+      tr.append(actionTd);
+      return tr;
+    }
+
+    function renderByDate() {
+      const rows = items.map((r) => createRow(r, [r.date, r.time, r.instructor, r.name]));
+      document.getElementById("rows").replaceChildren(...rows);
+    }
+
+    function renderByCustomer() {
+      // 同じ名前の人がいるので、名前ではなく user_id でまとめる
+      const groups = new Map();
+      for (const r of items) {
+        if (!groups.has(r.user_id)) groups.set(r.user_id, []);
+        groups.get(r.user_id).push(r);
+      }
+
+      const container = document.getElementById("customer-view");
+      container.replaceChildren();
+      for (const list of groups.values()) {
+        const section = document.getElementById("customer-template").content.cloneNode(true);
+        section.querySelector("h2").textContent = `${list[0].name} さん (${list.length}件)`;
+        section.querySelector(".email").textContent = list[0].email;
+        section.querySelector("tbody").append( ...list.map((r) => createRow(r, [r.date, r.time, r.instructor]))
+        );
+        container.append(section);
+      }
+    }
+
+    function render() {
+      const byDate = view === "date";
+      renderByDate();
+      renderByCustomer();
+      document.getElementById("date-view").style.display = byDate ? "table" : "none";
+      document.getElementById("customer-view").style.display = byDate ? "none" : "block";
+      document.getElementById("view-date").setAttribute("aria-pressed", byDate);
+      document.getElementById("view-customer").setAttribute("aria-pressed", !byDate);
+      document.getElementById("empty").style.display = items.length === 0 ? "block": "none";
+    }
+
+    function setView(name) {
+      view = name;
+      render();
     }
 
     async function cancelAny(id) {
@@ -108,15 +175,18 @@
         method: "DELETE",
         headers: { "X-Admin-Password": adminPassword },
       });
-      const data = await res.json();
-      showMessage(res.ok ? data.message : data.detail, !res.ok);
+      const date = await res.json();
+      showMessage(res.ok ? date.message : date.detail, !res.ok);
       loadAll();
     }
 
     document.getElementById("login-btn").addEventListener("click", () => {
       adminPassword = document.getElementById("password").value;
+      showMessage("");
       loadAll();
     });
+    document.getElementById("view-date").addEventListener("click", () => setView("date"));
+    document.getElementById("view-customer").addEventListener("click", () => setView("customer"));
   </script>
 </body>
 </html>
