@@ -151,8 +151,29 @@ def test_confirm_dialog_shows_details_and_reserves(page: Page):
     page.get_by_role("button", name="予約する").click()
 
     expect(page.locator("#message")).to_have_text("予約しました")
-    # ダイアログに、予約する内容が表示されていること
-    assert messages == [f"{DATE_1} 10:00 (担当：Ichikawa)\nこの内容で予約を確定しますか？"]
+    # 確認と完了のダイアログに、予約する内容が表示されていること
+    assert messages == [f"{DATE_1} 10:00 (担当：Ichikawa)\nこの内容で予約を確定しますか？", f"予約が完了しました\n{DATE_1} 10:00 (担当：Ichikawa)",
+    ]
+
+
+def test_failed_reservation_does_not_show_complete_dialog(page: Page):
+    messages = []
+
+    def accept(dialog):
+        messages.append(dialog.message)
+        dialog.accept()
+
+    page.on("dialog", accept)
+    login_as(page)
+    # 先に同じ枠を予約しておき、画面からの予約を失敗させる
+    page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": "10:00"})
+    page.goto(URL)
+    fill_reservation(page)
+    page.get_by_role("button", name="予約する").click()
+
+    expect(page.locator("#message")).to_have_text("この枠はすでに予約済みです")
+    # 出るのは確認のダイアログだけで、完了のダイアログは出ない
+    assert len(messages) == 1
 
 
 def test_confirm_dialog_dismiss_does_not_reserve(page: Page):
