@@ -14,7 +14,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 - 予約の登録・自分の予約の一覧・キャンセル（PostgreSQL に永続化）
 - 入力チェック（文字数、実在する日付、過去日の禁止、時刻の形式）と、重複予約の防止（DB の UNIQUE 制約）
 - セキュリティ：パスワードは argon2 でハッシュ化、セッションは HttpOnly・Secure・SameSite の Cookie、ログイン後の戻り先は自サイト内のみ許可
-- テスト：API 80 件（pytest）と画面 35 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
+- テスト：API 80 件（pytest）と画面 36 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
 - CI（GitHub Actions）で PostgreSQL を立てて自動テストし、HTML レポートを Artifacts に出力
 - Docker Compose でアプリと DB をまとめて起動
 
@@ -43,7 +43,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 - 右上のアイコンからメニューを開き、「予約しているレッスン」の一覧とキャンセル、ログアウトができる
 
 ### 講師
-- 講師用の画面（/admin）で、全件の確認とキャンセルができる（日付順／予約者ごとに切り替え）
+- 講師用の画面（/admin）で、全件の確認とキャンセルができる（日付順／予約者ごと/講師ごとに切り替え）
 
 ## 入力ルール
 

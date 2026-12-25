@@ -304,3 +304,24 @@ def test_admin_can_cancel_in_customer_view(page: Page):
     # キャンセルしても「予約者ごと」の表示のまま、予約だけが消える
     expect(page.locator(".customer")).to_have_count(0)
     expect(page.locator("#empty")).to_be_visible()
+
+
+def test_admin_page_groups_reservations_by_instructor(page: Page):
+    login_as(page)
+    # わざと名前順とは違う順番で予約する
+    for instructor, time in [("Miki", "10:00"), ("Ichikawa", "11:00"), ("Miki", "12:00")]:
+        page.request.post(f"{URL}/reservations", data={"instructor": instructor, "date": DATE_1, "time": time})
+
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    page.get_by_role("button", name="講師ごと").click()
+
+    instructors = page.locator(".instructor")
+    # 予約のある講師だけが、名前順に並ぶ
+    expect(instructors.locator("h2")).to_have_text(["Ichikawa (1件)", "Miki (2件)"])
+    expect(instructors.nth(1).locator("tbody tr")).to_have_count(2)
+    expect(instructors.nth(1)).to_contain_text("予約一郎")
+    # 他の表示は隠れている
+    expect(page.locator("#date-view")).to_be_hidden()
+    expect(page.locator("#customer-view")).to_be_hidden()

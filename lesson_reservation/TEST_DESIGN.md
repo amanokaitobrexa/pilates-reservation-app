@@ -108,10 +108,11 @@
 | 同じ利用目的の重複 | 422 |
 
 
-### 4-6. 講師画面（予約者ごとの表示）
+### 4-6. 講師画面（予約者・講師ごとの表示）
 
 | 観点 | 確かめていること | 対応するテスト |
 |---|---|---|
 | API の返り値 | 予約者を区別する `user_id` と `email` が含まれる | `test_admin_list_includes_customer_info` |
 | 同姓同名 | 名前が同じでも、アカウントが違えば別の人として表示する | `test_admin_page_groups_reservations_by_customer`（画面） |
 | キャンセル後の表示 | 「予約者ごと」の表示のまま、一覧が更新される | `test_admin_can_cancel_in_customer_view`（画面） |
+| 講師ごとの表示 | 予約のある講師だけが名前順に並び、件数と予約が正しい | `test_admin_page_groups_reservations_by_instructor`（画面） |
