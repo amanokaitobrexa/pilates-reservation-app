@@ -40,10 +40,10 @@
       button.tab { border-color: #e5ded4; color: #556b5d; }
       button.tab[aria-pressed="true"] { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
       #view-switch { margin-top: 16px; }
-      .customer {margin-top: 28px; }
-      .customer h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+      .customer, .instructor {margin-top: 28px; }
+      .customer h2, .instructor h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
       .customer .email { font-size: 0.85rem; color: #76726b; margin: 4px 0 0; }
-      .customer table { margin-top: 8px; }
+      .customer table, .instructor table { margin-top: 8px; }
       table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.92rem; }
       th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5ded4; }
       #message { margin: 12px 0 0; color: #556b5d; }
@@ -63,6 +63,7 @@
       <div id="view-switch" class="row" style="display: none;">
         <button id="view-date" class="tab" type="button">日付順</button>
         <button id="view-customer" class="tab" type="button">予約者ごと</button>
+        <button id="view-instructor" class="tab" type="button">講師ごと</button>
       </div>
       <table id="date-view">
         <thead>
@@ -71,6 +72,7 @@
         <tbody id="rows"></tbody>
       </table>
       <div id="customer-view" style="display: none;"></div>
+      <div id="instructor-view" style="display: none;"></div>
       <p id="empty" style="display: none;">予約はありません</p>
     </div>
   </div>
@@ -82,6 +84,17 @@
       <table>
         <thead>
           <tr><th>日付</th><th>時間</th><th>担当</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </template>
+  <template id="instructor-template">
+    <section class="instructor">
+      <h2></h2>
+      <table>
+        <thead>
+          <tr><th>日付</th><th>時間</th><th>お客様</th><th></th></tr>
         </thead>
         <tbody></tbody>
       </table>
@@ -133,34 +146,57 @@
       document.getElementById("rows").replaceChildren(...rows);
     }
 
-    function renderByCustomer() {
-      // 同じ名前の人がいるので、名前ではなく user_id でまとめる
+    // keyOf が返す値が同じ予約を、１つの列にまとめる
+    function groupBy(keyOf) {
       const groups = new Map();
       for (const r of items) {
-        if (!groups.has(r.user_id)) groups.set(r.user_id, []);
-        groups.get(r.user_id).push(r);
+        const key = keyOf(r);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
       }
+      return groups;
+    }
 
+    function renderByCustomer() {
       const container = document.getElementById("customer-view");
       container.replaceChildren();
-      for (const list of groups.values()) {
+      // 同じ名前の人がいるので、名前ではなく user_id でまとめる
+      for (const list of groupBy((r) => r.user_id).values()) {
         const section = document.getElementById("customer-template").content.cloneNode(true);
         section.querySelector("h2").textContent = `${list[0].name} さん (${list.length}件)`;
         section.querySelector(".email").textContent = list[0].email;
-        section.querySelector("tbody").append( ...list.map((r) => createRow(r, [r.date, r.time, r.instructor]))
+        section.querySelector("tbody").append(
+          ...list.map((r) => createRow(r, [r.date, r.time, r.instructor]))
+        );
+        container.append(section);
+      }
+    }
+
+    function renderByInstructor() {
+      const container = document.getElementById("instructor-view");
+      container.replaceChildren();
+      const groups = groupBy((r) => r.instructor);
+      // 探しやすいように、講師の名前に並べる
+      for (const name of [...groups.keys()].sort()) {
+        const list = groups.get(name);
+        const section = document.getElementById("instructor-template").content.cloneNode(true);
+        section.querySelector("h2").textContent = `${name} (${list.length}件)`;
+        section.querySelector("tbody").append(
+          ...list.map((r) => createRow(r, [r.date, r.time, r.name]))
         );
         container.append(section);
       }
     }
 
     function render() {
-      const byDate = view === "date";
       renderByDate();
       renderByCustomer();
-      document.getElementById("date-view").style.display = byDate ? "table" : "none";
-      document.getElementById("customer-view").style.display = byDate ? "none" : "block";
-      document.getElementById("view-date").setAttribute("aria-pressed", byDate);
-      document.getElementById("view-customer").setAttribute("aria-pressed", !byDate);
+      renderByInstructor();
+      // 選ばれている表示だけを見せて、ボタンの色も合わせる
+      for (const name of ["date", "customer", "instructor"]) {
+        document.getElementById(`${name}-view`).style.display = name === view ? "": "none";
+        document.getElementById(`view-${name}`).setAttribute("aria-pressed", name === view);
+      }
       document.getElementById("empty").style.display = items.length === 0 ? "block": "none";
     }
 
@@ -187,6 +223,7 @@
     });
     document.getElementById("view-date").addEventListener("click", () => setView("date"));
     document.getElementById("view-customer").addEventListener("click", () => setView("customer"));
+    document.getElementById("view-instructor").addEventListener("click", () => setView("instructor"));
   </script>
 </body>
 </html>
