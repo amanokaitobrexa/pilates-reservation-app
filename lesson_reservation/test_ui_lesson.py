@@ -46,7 +46,12 @@ def login_as(page: Page, user=USER):
 def fill_reservation(page: Page, date=DATE_1, time="10:00"):
     page.select_option("#instructor", "Ichikawa")
     page.fill("#date", date)
-    page.fill("#time", time)
+    page.select_option("#time", time)
+
+
+def set_browser_time(page: Page, time: str):
+    # ブラウザの「今」を DATE_1 の指定時刻に固定する（実行する時間帯で結果が変わらないように）
+    page.clock.set_fixed_time(datetime.fromisoformat(f"{DATE_1}T{time}+09:00"))
 
 
 # ---- ログイン状態の表示 ----
@@ -197,16 +202,16 @@ def test_past_date_shows_create_error(page: Page):
     expect(page.locator("#message")).to_have_text("過去の日付は予約できません")
 
     
-def test_invalid_time_shows_error_message(page: Page):
-    page.on("dialog", lambda dialog: dialog.accept())
-    login_as(page)
-    page.goto(URL)
-    fill_reservation(page, time="25:00")
-    page.get_by_role("button", name="予約する").click()
-    # サーバーの 422 エラーが、画面向けの日本語メッセージに変換されて表示されること
-    expect(page.locator("#message")).to_have_text("時刻の入力形式を確認してください")
     # エラー用のスタイル (error クラス) がついていること
     expect(page.locator("#message")).to_have_class("error")
+
+
+def test_time_dropdown_has_12_slots(page: Page):
+    page.goto(URL)
+    options = page.locator("#time option")
+    expect(options).to_have_count(12)
+    expect(options.first).to_have_text("09:00")
+    expect(options.last).to_have_text("20:00")
 
 
 # ---- カレンダー ----
@@ -219,11 +224,12 @@ def test_calendar_day_click_shows_slots(page: Page):
     
 
 def test_calendar_slot_click_autofills_form(page: Page):
+    set_browser_time(page, "08:00")
     page.goto(URL)
-    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+    page.locator(f'.cal-day[data-date="{DATE_1}"]').click()
     page.locator("#slot-list .slot-btn", has_text="10:00").click()
     expect(page.locator("#instructor")).to_have_value("Ichikawa")
-    expect(page.locator("#date")).to_have_value(TODAY)
+    expect(page.locator("#date")).to_have_value(DATE_1)
     expect(page.locator("#time")).to_have_value("10:00")
     # すぐに「予約する」を押せるように、ボタンにフォーカスが写る
     expect(page.get_by_role("button", name="予約する")).to_be_focused()
@@ -231,13 +237,23 @@ def test_calendar_slot_click_autofills_form(page: Page):
 
 def test_booked_slot_is_disabled_in_calendar(page: Page):
     page.on("dialog", lambda dialog: dialog.accept())
+    set_browser_time(page, "08:00")
     login_as(page)
     page.goto(URL)
-    fill_reservation(page, date=TODAY)
+    fill_reservation(page)
     page.get_by_role("button", name="予約する").click()
     expect(page.locator("#message")).to_have_text("予約しました")
 
-    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+    page.locator(f'.cal-day[data-date="{DATE_1}"]').click()
+    expect(page.locator("#slot-list .slot-btn", has_text="10:00")).to_be_disabled()
+    expect(page.locator("#slot-list .slot-btn", has_text="11:00")).to_be_enabled()
+
+
+def test_started_slot_is_disabled_in_calendar(page: Page):
+    set_browser_time(page, "10:00")
+    page.goto(URL)
+    page.locator(f'.cal-day[data-date="{DATE_1}"]').click()
+    # ちょうど 10:00 なら 10:00 の枠は選べず、11:00 の枠は選べる
     expect(page.locator("#slot-list .slot-btn", has_text="10:00")).to_be_disabled()
     expect(page.locator("#slot-list .slot-btn", has_text="11:00")).to_be_enabled()
 

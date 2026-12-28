@@ -8,7 +8,7 @@ from db import get_conn, DATABASE_URL
 import accounts
 from accounts import get_current_user, get_optional_user
 from fastapi import Depends, FastAPI, HTTPException, Header
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pathlib import Path
 from fastapi.responses import FileResponse
 
@@ -17,8 +17,10 @@ from fastapi.responses import FileResponse
 JST = datetime.timezone(datetime.timedelta(hours=9))
 
 
+def now_jst() -> datetime.datetime:
+    return datetime.datetime.now(JST)
 def today_jst() -> datetime.date:
-    return datetime.datetime.now(JST).date()
+    return now_jst().date()
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -44,7 +46,7 @@ class ReservationCreate(BaseModel):
 
     instructor: str = Field(min_length=1, max_length=20)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    time: str
 
     @field_validator("date")
     @classmethod
@@ -56,6 +58,7 @@ class ReservationCreate(BaseModel):
         if d < today_jst():
             raise ValueError("過去の日付は予約できません")
         return v
+    
     @field_validator("instructor")
     @classmethod
     def instructor_must_be_valid(cls, v: str) -> str:
@@ -63,6 +66,20 @@ class ReservationCreate(BaseModel):
             raise ValueError("登録されていないインストラクターです")
         return v
 
+    @field_validator("time")
+    @classmethod
+    def time_must_be_slot(cls, v: str) -> str:
+        if v not in TIME_SLOTS:
+            raise ValueError("予約できる時刻は、9:00~20:00 の毎時ちょうどです")
+        return v
+
+    @model_validator(mode="after")
+    def slot_must_not_have_started(self):
+        # 日付と時刻の両方がそろってから、開始時刻を過ぎていないか確かめる
+        start = datetime.datetime.fromisoformat(f"{self.date}T{self.time}").replace(tzinfo=JST)
+        if start <= now_jst():
+            raise ValueError("過ぎた時刻は予約できません")
+        return self
 
 def is_admin(password: str | None) -> bool:
     # 文字列を比較するときは、タイミング攻撃を防ぐために　 compare_digest を使う
