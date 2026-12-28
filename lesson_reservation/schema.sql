@@ -34,3 +34,10 @@ CREATE TABLE reservations (
     CONSTRAINT reservations_slot_unique UNIQUE (instructor, date, time),
     CONSTRAINT reservations_user_time_unique UNIQUE (user_id, date, time)
 );
+
+
+CREATE TABLE login_failures (
+    email           TEXT PRIMARY KEY,
+    failed_count    INTEGER NOT NULL,
+    last_failed_at  TIMESTAMPTZ NOT NULL
+);

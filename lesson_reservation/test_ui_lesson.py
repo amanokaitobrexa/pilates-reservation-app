@@ -34,7 +34,7 @@ def reset_db():
     # 本番用の DB を誤って消さないための安全装置
     assert "test" in DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
     with get_conn() as conn:
-        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations, login_failures RESTART IDENTITY CASCADE")
 
 
 def login_as(page: Page, user=USER):

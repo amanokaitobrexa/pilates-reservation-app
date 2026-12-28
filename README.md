@@ -13,8 +13,8 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 - アカウント登録・ログイン・ログアウト（予約はアカウントに紐づく）
 - 予約の登録・自分の予約の一覧・キャンセル（PostgreSQL に永続化）
 - 入力チェック（文字数、実在する日付、営業時間内の時刻、過ぎた日時の禁止）と、重複予約の防止（DB の UNIQUE 制約）
-- セキュリティ：パスワードは argon2 でハッシュ化、セッションは HttpOnly・Secure・SameSite の Cookie、ログイン後の戻り先は自サイト内のみ許可
-- テスト：API 86 件（pytest）と画面 37 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
+- セキュリティ：パスワードは argon2 でハッシュ化、セッションは HttpOnly・Secure・SameSite の Cookie、ログイン後の戻り先は自サイト内のみ許可、ログインの試行回数を制限
+- テスト：API 94 件（pytest）と画面 38 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
 - CI（GitHub Actions）で PostgreSQL を立てて自動テストし、HTML レポートを Artifacts に出力
 - Docker Compose でアプリと DB をまとめて起動
 
@@ -69,6 +69,13 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 | パスワード | 8〜128文字 | 422 |
 | 利用目的 | 1つ以上選ぶ。同じ目的の重複は不可 | 422 |
 | その他の内容 | 「その他」を選んだときだけ記入（100文字まで） | 422 |
+
+### ログイン
+
+| 項目 | ルール | 違反時 |
+|---|---|---|
+| メールアドレスとパスワード | 登録した組み合わせと一致すること | 401 |
+| 試行回数 | 同じメールアドレスで 5 回続けて失敗すると、最後の失敗から 15 分間ログインできない | 429 |
 
 ## 使用技術
 

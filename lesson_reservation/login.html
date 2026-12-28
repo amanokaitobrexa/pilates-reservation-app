@@ -137,7 +137,11 @@
           location.href = safeNext();
           return;
         }
-        document.getElementById("message").textContent = "メールアドレスかパスワードが違います";
+        // 試行回数の上限（429）の時だけ、サーバーのメッセージを表示する
+        const text = res.status === 429
+          ? (await res.json()).detail
+          : "メールアドレスかパスワードが違います";
+        document.getElementById("message").textContent = text;
       });
     </script>
   </body>

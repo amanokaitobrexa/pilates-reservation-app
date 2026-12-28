@@ -145,3 +145,20 @@
 | 条件：予約者が同じ | — | Y | N | — |
 | 結果 | 409（枠が予約済み） | 409（別の予約あり） | 201 | 201 |
 | 対応するテスト | `test_duplicate_slot_returns_409` | `test_same_user_same_time_returns_409` | `test_other_user_can_reserve_same_time_with_other_instructor` | `test_different_slot_is_not_duplicate` |
+
+
+### 4-9. ログインの試行回数の制限
+
+パスワードの総当たりを防ぐため、続けて 5 回失敗したら 15 分間ログインできないようにしました。
+
+| 観点 | 値 | 期待 | 対応するテスト |
+|---|---|---|---|
+| 失敗の回数（境界値） | 4 回 / 5 回 | 200 / 429 | `test_login_is_locked_after_5_failures` |
+| ロックの時間（境界値） | 14 分後 / 15 分後 | 429 / 200 | `test_login_lock_expires_after_15_minutes` |
+| 成功したとき | 4 回失敗 → 成功 → 4 回失敗 | 数え直すので 200 | `test_login_success_resets_failures` |
+| 古い失敗 | 4 回失敗 → 15 分後に 1 回失敗 | 数え直すので 200 | `test_old_login_failures_are_not_counted` |
+| ほかの人への影響 | 別のメールで 5 回失敗 | 200 | `test_login_lock_does_not_affect_other_user` |
+| 登録のないメール | 5 回失敗 | 429（登録の有無を推測させない） | `test_unknown_email_is_also_locked` |
+| 画面の表示 | ロック中にログイン | 上限に達したことを表示 | `test_login_locked_shows_message`（画面） |
+
+時間の経過は、実際に待つ代わりに、最後に失敗した時刻を DB で過去にずらして確認しています。

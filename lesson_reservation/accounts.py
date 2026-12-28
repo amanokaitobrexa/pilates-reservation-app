@@ -16,6 +16,9 @@ router = APIRouter()
 password_hasher = PasswordHasher()
 SESSION_COOKIE = "session"
 SESSION_DAYS = 7
+# 同じメールで続けて失敗したら、最後に失敗から一定時間ログインできなくする
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_TIME = datetime.timedelta(minutes=15)
 # 本番(https)では true にして、Cookie を https のときだけ送らせる
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false") == "true"
 # 存在しないメールでも、パスワード称号と同じだけ時間をかけるためのダミー
@@ -104,21 +107,59 @@ class LoginRequest(BaseModel):
         return v.lower()
 
 
+def is_login_locked(conn, email: str) -> bool:
+    row = conn.execute(
+        """
+        SELECT 1 FROM login_failures
+        WHERE email = %s AND failed_count >= %s AND last_failed_at > now() - %s
+        """,
+        (email, LOGIN_MAX_FAILURES, LOGIN_LOCK_TIME),
+    ).fetchone()
+    return row is not None
+
+
+def record_login_failure(conn, email: str) -> None:
+    # 初めての失敗なら 1 件目として登録し、2 回目からは回数を増やす
+    # 前の失敗から時間が経っていれば、1 回目から数え直す
+    conn.execute(
+        """
+        INSERT INTO login_failures (email, failed_count, last_failed_at)
+        VALUES (%s, 1, now())
+        ON CONFLICT (email) DO UPDATE SET
+            failed_count = CASE
+                WHEN login_failures.last_failed_at > now() - %s THEN login_failures.failed_count + 1
+                ELSE 1
+            END,
+            last_failed_at = now()
+        """,
+        (email,LOGIN_LOCK_TIME),
+    )
+    
+
 @router.post("/login")
 def login(data: LoginRequest, response: Response):
     with get_conn() as conn:
+        if is_login_locked(conn, data.email):
+            raise HTTPException(
+                status_code=429,
+                detail="ログインの試行回数が上限に達しました。しばらくしてからお試しください"
+            )
         user = conn.execute(
             "SELECT id, name, email, password_hash FROM users WHERE email = %s",
             (data.email,),
         ).fetchone()
-    if user is None:
-        verify_password(DUMMY_HASH, data.password)
-        raise HTTPException(status_code=401, detail="メールアドレスかパスワードが違います")
-    if not verify_password(user["password_hash"], data.password):
+    # 登録のないメールでも、同じだけ時間をかけて、同じように失敗を数える
+    password_ok = verify_password(user["password_hash"] if user else DUMMY_HASH, data.password)
+    if user is None or not password_ok:
+        # with の中で raise すると記録が取り消されるので、with を抜けてから raise にする
+        with get_conn() as conn:
+            record_login_failure(conn, data.email)
         raise HTTPException(status_code=401, detail="メールアドレスかパスワードが違います")
 
     token = secrets.token_urlsafe(32)
     with get_conn() as conn:
+        # ログインできたら、失敗の記録を消す
+        conn.execute("DELETE FROM login_failures WHERE email = %s", (data.email,))
         conn.execute(
             """
             INSERT INTO sessions (token_hash, user_id, expires_at)

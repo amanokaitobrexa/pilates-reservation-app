@@ -19,7 +19,7 @@ def reset_db():
     # 本番用の DB を誤って消さないための安全装置
     assert "test" in DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
     with get_conn() as conn:
-        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations, login_failures RESTART IDENTITY CASCADE")
     # 前のテストのログイン状態(Cookie)を持ち越さない
     client.cookies.clear()
 
@@ -192,3 +192,64 @@ def test_signup_duplicate_purposes_returns_422():
     purposes = [{"purpose": "refresh"}, {"purpose": "refresh"}]
     res = client.post("/signup", json={**SIGNUP, "purposes": purposes})
     assert res.status_code == 422
+
+
+# ---- ログインの試行回数の制限 ----
+
+def fail_login(times, email=SIGNUP["email"]):
+    for _ in range(times):
+        assert login(email=email, password="wrong-password").status_code == 401
+
+
+def set_last_failure(minutes_ago):
+    # 15 分待つ代わりに、最後に失敗した時刻を過去にずらす
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE login_failures SET last_failed_at = now() - make_interval(mins => %s)", (minutes_ago,),
+        )
+
+
+@pytest.mark.parametrize("failures, expected", [(4, 200), (5, 429)])
+def test_login_is_locked_after_5_failures(failures, expected):
+    client.post("/signup", json=SIGNUP)
+    fail_login(failures)
+    # ロック中は、正しいパスワードでもログインできない
+    assert login().status_code == expected
+
+
+@pytest.mark.parametrize("minutes_ago, expected", [(14, 429), (15, 200)])
+def test_login_lock_expires_after_15_minutes(minutes_ago, expected):
+    client.post("/signup", json=SIGNUP)
+    fail_login(5)
+    set_last_failure(minutes_ago)
+    assert login().status_code == expected
+
+
+def test_login_success_resets_failures():
+    client.post("/signup", json=SIGNUP)
+    fail_login(4)
+    assert login().status_code == 200
+    # 記録が消えているので、もう 4 回失敗してもロックされない
+    fail_login(4)
+    assert login().status_code == 200
+
+
+def test_old_login_failures_are_not_counted():
+    client.post("/signup", json=SIGNUP)
+    fail_login(4)
+    set_last_failure(15)
+    # 15 分以上経っているので、5 回目ではなく 1 回目として数える
+    fail_login(1)
+    assert login().status_code == 200
+
+
+def test_login_lock_does_not_affect_other_user():
+    client.post("/signup", json=SIGNUP)
+    fail_login(5, email="other@example.com")
+    assert login().status_code == 200
+
+
+def test_unknown_email_is_also_locked():
+    # 登録のないメールも同じ動きにして、登録の有無を推測させない
+    fail_login(5, email="unknown@example.com")
+    assert login(email="unknown@example.com").status_code == 429

@@ -16,7 +16,7 @@ def reset_users():
     # 本番用の DB を誤って消さないための安全装置
     assert "test" in DATABASE_URL, "テスト用 DB (reservations_test)を指定してください"
     with get_conn() as conn:
-        conn.execute("TRUNCATE users, sessions, user_purposes, reservations RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE users, sessions, user_purposes, reservations, login_failures RESTART IDENTITY CASCADE")
 
 
 def fill_signup_form(page: Page, purposes=("refresh",)):
@@ -104,3 +104,17 @@ def test_login_page_links_to_signup_with_next(page: Page):
     page.goto(f"{URL}/login?next=/admin")
     page.get_by_role("link", name="新規登録").click()
     expect(page).to_have_url(f"{URL}/signup?next=%2Fadmin")
+
+
+def test_login_locked_shows_message(page: Page):
+    signup(page)
+    page.context.clear_cookies()
+    # 画面を使わずに、5 回失敗させる
+    for _ in range(5):
+        page.request.post(f"{URL}/login", data={"email": USER["email"], "password": "wrong-password"})
+
+    page.goto(f"{URL}/login")
+    page.fill("#email", USER["email"])
+    page.fill("#password", USER["password"])
+    page.get_by_role("button", name="ログイン").click()
+    expect(page.locator("#message")).to_have_text(" ログインの試行回数が上限に達しました。しばらくしてからお試しください")
