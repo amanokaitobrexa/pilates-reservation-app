@@ -14,7 +14,7 @@
 | TC-05 | 名前・上限+1（21文字） | ~~`test_too_long_name_returns_422`~~ 削除（名前入力を廃止） |
 | TC-06 | 名前・半角空白のみ | ~~`test_whitespace_only_name_returns_422`~~ 削除（名前入力を廃止） |
 | TC-09 | 担当者・下限-1（0文字） | `test_empty_instructor_returns_422` |
-| TC-16, 17 | 時刻・下限/上限（00:00, 23:59） | `test_valid_time_returns_201` |
+| TC-16, 17 | 時刻・下限/上限（00:00, 23:59 → 仕様変更で 09:00, 20:00） | `test_valid_time_returns_201` |
 | TC-19 | 時刻・分上限+1（10:60） | `test_invalid_time_returns_422` |
 | TC-21 | 重複（同担当×同日×同時刻） | `test_duplicate_slot_returns_409` |
 | TC-29, 31 | キャンセル・枠解放 | `test_cancel_frees_slot` |
@@ -30,7 +30,7 @@
 | TC-12 | 担当者・上限文字数 | 名前と揃えて上限20文字に仕様決定・実装。その後、担当者は登録済みの 10 人から選ぶ方式に変更 | `test_too_long_instructor_returns_422`, `test_unregisted_instructor_returns_422` |
 | TC-13 | 日付・異常形式 | parametrize で追加 | `test_malformed_date_returns_422` |
 | TC-14 | 日付・存在しない日付 | **バグ発見**（2099-02-30 等が通っていた）→ 修正して追加 | `test_nonexistent_date_returns_422`, `test_leap_day_returns_201` |
-| TC-15 | 日付・過去日 | 過去日は不可（422）に仕様決定・実装 | `test_past_date_returns_422`, `test_yesterday_returns_422`, `test_today_returns_201` |
+| TC-15 | 日付・過去日 | 過去日は不可（422）に仕様決定・実装 | `test_past_date_returns_422`, `test_yesterday_returns_422`, `test_today_slot_boundary` |
 | TC-18, 20 | 時刻・境界（24:00, 9:00） | 既存の parametrize に追加 | `test_invalid_time_returns_422` |
 | TC-22〜24 | 重複（1項目だけ異なる） | AND 条件の境界として追加 | `test_different_slot_is_not_duplicate` |
 | （AI 漏れ） | 二重キャンセル | レビュー時に追加 | `test_cancel_twice_returns_404` |
@@ -116,3 +116,19 @@
 | 同姓同名 | 名前が同じでも、アカウントが違えば別の人として表示する | `test_admin_page_groups_reservations_by_customer`（画面） |
 | キャンセル後の表示 | 「予約者ごと」の表示のまま、一覧が更新される | `test_admin_can_cancel_in_customer_view`（画面） |
 | 講師ごとの表示 | 予約のある講師だけが名前順に並び、件数と予約が正しい | `test_admin_page_groups_reservations_by_instructor`（画面） |
+
+
+### 4-7. 予約できる時刻の見直し
+
+営業時間外（03:17 など）や、今日の過ぎた時刻でも予約できることに気づき、仕様を決めて修正しました。
+
+| 観点 | 値 | 期待 | 対応するテスト |
+|---|---|---|---|
+| 営業時間・下限-1 / 下限 | 08:00 / 09:00 | 422 / 201 | `test_invalid_time_returns_422`, `test_valid_time_returns_201` |
+| 営業時間・上限 / 上限+1 | 20:00 / 21:00 | 201 / 422 | `test_valid_time_returns_201`, `test_invalid_time_returns_422` |
+| 枠の途中の時刻 | 10:30 | 422 | `test_invalid_time_returns_422` |
+| 開始時刻の前後（10:00 の枠） | 今が 09:59 / 10:00 / 10:01 | 201 / 422 / 422 | `test_today_slot_boundary` |
+| 画面の選択肢 | 09:00〜20:00 の 12 個 | 選択式で表示 | `test_time_dropdown_has_12_slots`（画面） |
+| 過ぎた枠の表示 | 今が 10:00 | 10:00 は選べず、11:00 は選べる | `test_started_slot_is_disabled_in_calendar`（画面） |
+
+実行する時間帯で結果が変わらないように、テストでは「今」の時刻を固定しています。

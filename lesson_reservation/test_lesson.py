@@ -1,6 +1,6 @@
 import itertools
 import pytest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from fastapi.testclient import TestClient
 import app as lesson
 
@@ -91,12 +91,12 @@ def test_empty_instructor_returns_422():
     res = client.post("/reservations", json={**BODY, "instructor": ""})
     assert res.status_code == 422
 
-@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", "", "10:00abc", "24:00", "9:00"])
+@pytest.mark.parametrize("invalid_time", ["10時", "25:00", "10:60", "", "10:00abc", "24:00", "9:00", "08:00", "21:00", "10:30"])
 def test_invalid_time_returns_422(invalid_time):
     res = client.post("/reservations", json={**BODY, "time": invalid_time})
     assert res.status_code == 422
 
-@pytest.mark.parametrize("valid_time", ["00:00", "23:59"])
+@pytest.mark.parametrize("valid_time", ["09:00", "20:00"])
 def test_valid_time_returns_201(valid_time):
     res = client.post("/reservations", json={**BODY, "time": valid_time})
     assert res.status_code == 201
@@ -124,9 +124,14 @@ def test_yesterday_returns_422():
     assert res.status_code == 422
 
 
-def test_today_returns_201():
-    res = client.post("/reservations", json={**BODY, "date": TODAY.isoformat()})
-    assert res.status_code == 201
+@pytest.mark.parametrize("now, expected", [("09:59", 201), ("10:00", 422), ("10:01", 422)])
+def test_today_slot_boundary(monkeypatch, now, expected):
+    # 実行する時間帯で結果が変わらないように、「今」を固定する
+    fixed = datetime.fromisoformat(f"{FUTURE_DATE}T{now}").replace(tzinfo=lesson.JST)
+    monkeypatch.setattr(lesson, "now_jst", lambda: fixed)
+    # 固定した「今日」の 10:00 の枠を予約する
+    res = client.post("/reservations", json=BODY)
+    assert res.status_code == expected
 
 
 def test_too_long_instructor_returns_422():

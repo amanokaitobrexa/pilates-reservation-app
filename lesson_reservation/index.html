@@ -463,8 +463,8 @@
             <input id="date" type="date" required />
           </div>
           <div class="field">
-            <label for="time">時間（HH:MM）</label>
-            <input id="time" placeholder="例：10:00" required />
+            <label for="time">時間</label>
+            <select id="time" required></select>
           </div>
         </div>
         <button type="submit" class="submit-btn">予約する</button>
@@ -601,6 +601,25 @@
        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
      }
 
+     // 開始時刻を過ぎた枠かどうか（ちょうどの時刻も、過ぎた扱いにする）
+     function isPastSlot(dateStr, time) {
+       const d = new Date();
+       const now = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+       return dateStr === todayISO() && time <= now;
+     }
+
+     // 予約フォームの時刻の選択肢を作る（作るのは最初の１回だけ
+     function fillTimeOptions(slots) {
+       const sel = document.getElementById("time");
+       if (sel.options.length > 0) return;
+       for (const time of slots) {
+         const opt = document.createElement("option");
+         opt.value = time;
+         opt.textContent = time;
+         sel.append(opt);
+       }
+     }
+
      async function loadCalendar() {
        const instructor = document.getElementById("cal-instructor").value.trim();
        const monthStr = formatMonth(calYear, calMonth);
@@ -611,6 +630,7 @@
        );
        if (!res.ok) return;
        lastAvailability = await res.json();
+       fillTimeOptions(lastAvailability.slots);
        renderCalendar();
        if (selectedDate && selectedDate.startsWith(monthStr)) {
          renderSlots(selectedDate);
@@ -634,8 +654,6 @@
        const firstWeekday = new Date(calYear, calMonth - 1, 1).getDay();
        const daysInMonth = new Date(calYear, calMonth, 0).getDate();
        const today = todayISO();
-       const totalSlots = lastAvailability.slots.length;
-
        for (let i = 0; i < firstWeekday; i++) {
          grid.append(document.createElement("div"));
        }
@@ -643,9 +661,10 @@
        for (let day = 1; day <= daysInMonth; day++) {
          const dateStr = `${formatMonth(calYear, calMonth)}-${String(day).padStart(2, "0")}`;
          const booked = lastAvailability.booked[dateStr]  ?? [];
-         const remaining = totalSlots - booked.length;
+         const remaining = lastAvailability.slots.filter(
+           (time) => !booked.includes(time) && !isPastSlot(dateStr, time)
+         ).length;
          const isPast = dateStr < today;
-
          const btn = document.createElement("button");
          btn.type = "button";
          btn.className = "cal-day" + (dateStr === selectedDate ? " selected" : "");
@@ -679,11 +698,12 @@
 
       for (const time of lastAvailability.slots) {
         const isBooked = booked.has(time);
+        const isPast = isPastSlot(dateStr, time);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "slot-btn";
-        btn.disabled = isBooked;
-        btn.textContent = `${time} ${isBooked ? "×" : "○"}`;
+        btn.disabled = isBooked || isPast;
+        btn.textContent = `${time} ${isPast? "-" : isBooked ? "×" : "○"}`;
         btn.addEventListener("click", () => {
           document.getElementById("instructor").value = instructor;
           document.getElementById("date").value = dateStr;
