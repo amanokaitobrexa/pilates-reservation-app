@@ -101,7 +101,10 @@ Depends(get_current_user)):
                 """,
                 (user["id"], data.instructor, data.date, data.time),
             ).fetchone()
-    except psycopg.errors.UniqueViolation:
+    except psycopg.errors.UniqueViolation as e:
+        # どちらの制約に違反したかで、メッセージを変える
+        if e.diag.constraint_name == "reservations_user_time_unique":
+            raise HTTPException(status_code=409, detail="同じ日時に、すでに別の予約があります")
         raise HTTPException(status_code=409, detail="この枠はすでに予約済みです")
 
     return {**row, "name": user["name"]}
