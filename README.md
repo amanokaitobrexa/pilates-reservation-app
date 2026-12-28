@@ -24,6 +24,14 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 
 ![予約しているレッスンの画面](docs/my-reservations.png)
 
+講師用の画面では、同じ予約を「日付順」「予約者ごと」「講師ごと」に切り替えて確認できます（データはダミーです）。
+
+![講師用画面の日付順の一覧](docs/admin-date.png)
+
+| 予約者ごと | 講師ごと |
+|---|---|
+| ![講師用画面の予約者ごとの一覧](docs/admin-customer.png) | ![講師用画面の講師ごとの一覧](docs/admin-instructor.png) |
+
 ![API テストレポート](docs/test-report-api.png)
 
 ![画面テストレポート](docs/test-report-ui.png)
