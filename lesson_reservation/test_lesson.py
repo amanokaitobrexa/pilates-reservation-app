@@ -141,11 +141,28 @@ def test_too_long_instructor_returns_422():
 
 @pytest.mark.parametrize(
     "override",
-    [{"time": "11:00"}, {"date": OTHER_FUTURE_DATE}, {"instructor": "Ninomiya"}],
+    [{"time": "11:00"}, {"date": OTHER_FUTURE_DATE}],
 )
+
+
 def test_different_slot_is_not_duplicate(override):
     client.post("/reservations", json=BODY)
     res = client.post("/reservations", json={**BODY, **override})
+    assert res.status_code == 201
+
+
+def test_same_user_same_time_returns_409():
+    client.post("/reservations", json=BODY)
+    # 担当が違っても、同じ人は同じ日時に 2 件予約できない
+    res = client.post("/reservations", json={**BODY, "instructor": "Ninomiya"})
+    assert res.status_code == 409
+    assert res.json()["detail"] == "同じ日時に、すでに別の予約があります"
+
+
+def test_other_user_can_reserve_same_time_with_other_instructor():
+    client.post("/reservations", json=BODY)
+    switch_user(OTHER_USER)
+    res = client.post("/reservations", json={**BODY, "instructor": "Ninomiya"})
     assert res.status_code == 201
 
 
@@ -286,7 +303,7 @@ def test_admin_list_requires_password():
 
 def test_admin_list_returns_all_reservations():
     client.post("/reservations", json=BODY)
-    client.post("/reservations", json={**BODY, "instructor": "Ninomiya"})
+    client.post("/reservations", json={**BODY, "instructor": "Ninomiya", "time": "11:00"})
     res = client.get("/admin/reservations", headers=ADMIN_HEADERS)
     assert res.status_code == 200
     assert len(res.json()) == 2

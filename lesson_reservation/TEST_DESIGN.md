@@ -132,3 +132,16 @@
 | 過ぎた枠の表示 | 今が 10:00 | 10:00 は選べず、11:00 は選べる | `test_started_slot_is_disabled_in_calendar`（画面） |
 
 実行する時間帯で結果が変わらないように、テストでは「今」の時刻を固定しています。
+
+
+### 4-8. 同じ日時の予約（デシジョンテーブル）
+
+同じ人が、担当違いで同じ日時に 2 件予約できることに気づき、DB の UNIQUE 制約（予約者・日付・時刻）を追加しました。
+
+| | ルール1 | ルール2 | ルール3 | ルール4 |
+|---|---|---|---|---|
+| 条件：日時が同じ | Y | Y | Y | N |
+| 条件：担当者が同じ | Y | N | N | — |
+| 条件：予約者が同じ | — | Y | N | — |
+| 結果 | 409（枠が予約済み） | 409（別の予約あり） | 201 | 201 |
+| 対応するテスト | `test_duplicate_slot_returns_409` | `test_same_user_same_time_returns_409` | `test_other_user_can_reserve_same_time_with_other_instructor` | `test_different_slot_is_not_duplicate` |

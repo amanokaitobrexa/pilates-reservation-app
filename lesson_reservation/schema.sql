@@ -31,5 +31,6 @@ CREATE TABLE reservations (
     instructor  VARCHAR(20) NOT NULL,
     date        DATE NOT NULL,
     time        VARCHAR(5) NOT NULL,
-    CONSTRAINT reservations_slot_unique UNIQUE (instructor, date, time)
+    CONSTRAINT reservations_slot_unique UNIQUE (instructor, date, time),
+    CONSTRAINT reservations_user_time_unique UNIQUE (user_id, date, time)
 );
