@@ -724,15 +724,24 @@
       if (calMonth > 12) { calMonth = 1; calYear++; }
       loadCalendar();
     });
-    document.getElementById("cal-instructor").addEventListener("change", loadCalendar);
+    // カレンダーとフォームの担当を、いつも同じにする
+    const INSTRUCTOR_IDS = ["cal-instructor", "instructor"];
 
-    loadInstructors();
+    function syncInstructor(e) {
+      for (const id of INSTRUCTOR_IDS) {
+        document.getElementById(id).value = e.target.value;
+      }
+      loadCalendar();
+    }
+    for (const id of INSTRUCTOR_IDS) {
+      document.getElementById(id).addEventListener("change", syncInstructor);
+    }
 
     async function loadInstructors() {
       const res = await fetch("/instructors");
       const { instructors } = await res.json();
 
-      for (const id of ["cal-instructor", "instructor"]) {
+      for (const id of INSTRUCTOR_IDS) {
         const sel = document.getElementById(id);
         sel.replaceChildren();
         for (const name of instructors) {
