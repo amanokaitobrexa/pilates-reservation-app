@@ -264,6 +264,17 @@ def test_list_instructor_dropdown_10_options(page: Page):
     expect(page.locator("#instructor option")).to_have_count(10)
  
 
+@pytest.mark.parametrize("changed, other", [("#cal-instructor", "#instructor"), ("#instructor", "#cal-instructor")])
+def test_calendar_and_form_use_same_instructor(page: Page, changed, other):
+    page.goto(URL)
+    expect(page.locator("#instructor option")).to_have_count(10)
+    page.select_option(changed, "Miki")
+    # 片方を変えたら、もう片方とカレンダーの空き状況も Miki に変わる
+    expect(page.locator(other)).to_have_value("Miki")
+    page.locator(f'.cal-day[data-date="{TODAY}"]').click()
+    expect(page.locator("#slot-title")).to_contain_text("担当：Miki")
+
+
 # ---- 講師画面 ----
 
 def test_admin_page_shows_reservation_with_account_name(page: Page, browser: Browser):

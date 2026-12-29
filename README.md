@@ -14,7 +14,7 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 - 予約の登録・自分の予約の一覧・キャンセル（PostgreSQL に永続化）
 - 入力チェック（文字数、実在する日付、営業時間内の時刻、過ぎた日時の禁止）と、重複予約の防止（DB の UNIQUE 制約）
 - セキュリティ：パスワードは argon2 でハッシュ化、セッションは HttpOnly・Secure・SameSite の Cookie、ログイン後の戻り先は自サイト内のみ許可、ログインの試行回数を制限
-- テスト：API 94 件（pytest）と画面 38 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
+- テスト：API 94 件（pytest）と画面 40 件（Playwright）。同値分割・境界値分析で設計（[TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md)）
 - CI（GitHub Actions）で PostgreSQL を立てて自動テストし、HTML レポートを Artifacts に出力
 - Docker Compose でアプリと DB をまとめて起動
 
@@ -172,6 +172,13 @@ CI でも同じレポートを作成し、GitHub の実行結果（Artifacts の
 - **デシジョンテーブル**：重複判定（担当者・日付・時刻の組み合わせ）
 
 詳しい設計・AI生成テストケースのレビュー記録は [TEST_DESIGN.md](lesson_reservation/TEST_DESIGN.md) にまとめています。
+
+手動テストの資料は次の 4 つです。
+
+- [テスト計画書](docs/qa/TEST_PLAN.md)
+- [テストケース](docs/qa/TEST_CASES.md)
+- [テスト結果報告書](docs/qa/TEST_RESULTS.md)
+- [不具合報告書](docs/qa/BUG_REPORTS.md)
 
 ## 開発の進め方
 
