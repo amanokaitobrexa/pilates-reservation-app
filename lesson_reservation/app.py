@@ -27,6 +27,14 @@ BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI()
 app.include_router(accounts.router)
 
+
+@app.middleware("http")
+async def disable_cache(request, call_next):
+    # ログアウト後に「戻る」を押しても、前の内容が見えないように、ブラウザに保存させない
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 INSTRUCTORS = [
     "Ichikawa",
     "Ninomiya",
