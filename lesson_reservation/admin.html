@@ -121,6 +121,7 @@
   <script>
     let adminPassword = "";
     let items = [];
+    let instructors = [];
     let view = "date";
 
     function showMessage(text, isError = false) {
@@ -138,6 +139,8 @@
         return;
       }
       items = await res.json();
+      // 講師の並び順は、予約画面のプルダウンと同じものを使う
+      instructors = (await (await fetch("/instructors")).json()).instructors;
       document.getElementById("view-switch").style.display = "flex";
       render();
     }
@@ -194,8 +197,12 @@
       const container = document.getElementById("instructor-view");
       container.replaceChildren();
       const groups = groupBy((r) => r.instructor);
-      // 探しやすいように、講師の名前に並べる
-      for (const name of [...groups.keys()].sort()) {
+      // 予約画面のプルダウンと同じ順に並べる（一覧にない講師は最後）
+      const order = (name) => {
+        const i = instructors.indexOf(name);
+        return i === -1 ? instructors.length : i;
+      };
+      for (const name of [...groups.keys()].sort((a, b) => order(a) - order(b))) {
         const list = groups.get(name);
         const section = document.getElementById("instructor-template").content.cloneNode(true);
         section.querySelector("h2").textContent = `${name} (${list.length}件)`;
