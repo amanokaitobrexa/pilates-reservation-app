@@ -352,3 +352,24 @@ def test_admin_page_groups_reservations_by_instructor(page: Page):
     # 他の表示は隠れている
     expect(page.locator("#date-view")).to_be_hidden()
     expect(page.locator("#customer-view")).to_be_hidden()
+
+
+@pytest.mark.parametrize("view", ["date", "customer", "instructor"])
+def test_admin_page_is_readable_on_narrow_screen(page: Page, view):
+    # 名前が一番長い（20文字）場合で確認する
+    login_as(page, {**USER, "name": "あ" * 20})
+    res = page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": "10:00"})
+    assert res.status == 201
+
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    page.click(f"#view-{view}")
+
+    # 文字が縦に並ぶと、ボタンの高さが大きくなる
+    button = page.get_by_role("button", name="キャンセル")
+    expect(button).to_have_count(1)
+    assert button.bounding_box()["height"] < 50
+    # 画面が横にはみ出さない
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
