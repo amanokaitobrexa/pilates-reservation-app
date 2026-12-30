@@ -92,7 +92,7 @@
 - **実際の結果**：ログアウト前の予約の一覧が表示される
 - **影響**：共有のパソコンでは、次に使う人に予約の日時と担当が見える。操作はサーバーが 401 で断るため、キャンセルはできない
 - **原因**：ブラウザによって 2 つあった。Chrome は、保存していた予約データを使い回していた。Safari は、表示中の画面を丸ごと保存し（bfcache）、サーバーに問い合わせずに表示していた
--- **対応**：すべての応答に `Cache-Control: no-store` を付けた。さらに、画面を離れるときに一覧を消し、戻ったときに読み込み直すようにした（[PR #51](https://github.com/amanokaitobrexa/pilates-reservation-app/pull/51)）
+- **対応**：すべての応答に `Cache-Control: no-store` を付けた。さらに、画面を離れるときに一覧を消し、戻ったときに読み込み直すようにした（[PR #51](https://github.com/amanokaitobrexa/pilates-reservation-app/pull/51)）
 - **確認したテスト**：`test_back_after_logout_does_not_show_reservations`、`test_restored_page_does_not_show_reservations_after_logout`、`test_restored_page_shows_reservations_while_logged_in`。bfcache は自動テストで再現できないため、Chrome 159 と Safari 26.6 でも手動で確認した
 
 
