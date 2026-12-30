@@ -335,8 +335,8 @@ def test_admin_can_cancel_in_customer_view(page: Page):
 
 def test_admin_page_groups_reservations_by_instructor(page: Page):
     login_as(page)
-    # わざと名前順とは違う順番で予約する
-    for instructor, time in [("Miki", "10:00"), ("Ichikawa", "11:00"), ("Miki", "12:00")]:
+    # プルダウンでは Ninomiya が Miki より先。名前順や予約の早い順とは、逆になる組み合わせにする
+    for instructor, time in [("Miki", "10:00"), ("Ninomiya", "11:00"), ("Miki", "12:00")]:
         page.request.post(f"{URL}/reservations", data={"instructor": instructor, "date": DATE_1, "time": time})
 
     page.goto(f"{URL}/admin")
@@ -345,8 +345,8 @@ def test_admin_page_groups_reservations_by_instructor(page: Page):
     page.get_by_role("button", name="講師ごと").click()
 
     instructors = page.locator(".instructor")
-    # 予約のある講師だけが、名前順に並ぶ
-    expect(instructors.locator("h2")).to_have_text(["Ichikawa (1件)", "Miki (2件)"])
+    # 予約のある講師だけが、予約画面のプルダウンと同じ順に並ぶ
+    expect(instructors.locator("h2")).to_have_text(["Ninomiya (1件)", "Miki (2件)"])
     expect(instructors.nth(1).locator("tbody tr")).to_have_count(2)
     expect(instructors.nth(1)).to_contain_text("予約一郎")
     # 他の表示は隠れている
