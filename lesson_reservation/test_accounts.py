@@ -1,7 +1,7 @@
 import json
 import pytest
 from fastapi.testclient import TestClient
-
+import accounts
 import app as lesson
 from db import get_conn, DATABASE_URL
 
@@ -288,3 +288,23 @@ def test_login_unusable_password_returns_422(password):
     body = json.dumps({"email": SIGNUP["email"], "password": password})
     res = client.post("/login", content=body, headers={"Content-Type": "application/json"})
     assert res.status_code == 422
+
+
+# ---- Cookie とログアウト ----
+def test_old_cookie_cannot_be_used_after_logout():
+    client.post("/signup", json=SIGNUP)
+    old_token = login().cookies["session"]
+    client.post("/logout")
+    # ログアウト前にコピーしておいた Cookie を、もう一度送る
+    client.cookies.set("session", old_token)
+    assert client.get("/me").status_code == 401
+
+
+@pytest.mark.parametrize("secure", [True, False])
+def test_login_cookie_attributes(monkeypatch, secure):
+    # 本番(COOKIE_SECURE=true)と手元(false)の、両方の設定で確かめる
+    monkeypatch.setattr(accounts, "COOKIE_SECURE", secure)
+    client.post("/signup", json=SIGNUP)
+    cookie = login().headers["set-cookie"].lower()
+    assert "samesite=lax" in cookie
+    assert ("secure" in cookie) == secure

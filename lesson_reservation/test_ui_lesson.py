@@ -412,3 +412,20 @@ def test_admin_page_shows_error_and_lock_message(page: Page):
     page.get_by_role("button", name="表示する").click()
     expect(page.locator("#message")).to_have_text("試行回数が上限に達しました。しばらくしてからお試しください")
     expect(page.locator("#rows tr")).to_have_count(0)
+
+
+@pytest.mark.parametrize("view", ["date","customer","instructor"])
+def test_admin_page_shows_name_as_text_not_html(page: Page, view):
+    login_as(page, {**USER, "name": "<b>危険テスト</b>"})
+    res = page.request.post(f"{URL}/reservations", data={"instructor": "Miki", "date": DATE_1, "time": "10:00"})
+    assert res.status == 201
+
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    page.click(f"#view-{view}")
+
+    # HTML として解釈されず、文字としてそのまま表示されること
+    area = page.locator(f"#{view}-view")
+    expect(area).to_contain_text("<b>危険テスト</b>")
+    expect(area.locator("b")).to_have_count(0)

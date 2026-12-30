@@ -380,3 +380,17 @@ def test_admin_lock_does_not_affect_customers():
 def test_availability_nul_character_returns_422():
     res = client.get(f"/availability?instructor=Miki%00&month={FUTURE_DATE[:7]}")
     assert res.status_code == 422
+
+
+def test_create_ignores_user_id_in_body():
+    # OTHER_USER を登録して ID を調べてから、USER に戻る
+    switch_user(OTHER_USER)
+    other_id = client.get("/me").json()["id"]
+    switch_user(USER)
+    res = client.post("/reservations", json={**BODY, "user_id": other_id, "name": OTHER_USER["name"]})
+    assert res.status_code == 201
+    # 送った user_id は使われず、ログイン中の USER の予約になる
+    assert res.json()["name"] == USER["name"]
+    assert len(client.get("/reservations").json()) == 1
+    switch_user(OTHER_USER)
+    assert client.get("/reservations").json() == []
