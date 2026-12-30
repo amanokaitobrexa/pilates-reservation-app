@@ -25,9 +25,17 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false") == "true"
 DUMMY_HASH = password_hasher.hash("dummy-password")
 
 
+def reject_nul(v: str | None) -> str | None:
+    # NUL 文字は PostgreSQL に保存できないので、入力チェックで断る
+    if v is not None and "\x00" in v:
+        raise ValueError("使えない文字が含まれています")
+    return v
+
+
 class Purpose(BaseModel):
     purpose: Literal["refresh", "performance", "posture", "condition", "other"]
     detail: str | None = Field(default=None, max_length=100)
+    _check_detail = field_validator("detail")(reject_nul)
 
     @model_validator(mode="after")
     def other_needs_detail(self):
@@ -45,6 +53,7 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     purposes: list[Purpose] = Field(min_length=1)
+    _check_name = field_validator("name")(reject_nul)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -99,7 +108,7 @@ def verify_password(password_hash: str, password: str) -> bool:
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=128)
 
     @field_validator("email")
     @classmethod
