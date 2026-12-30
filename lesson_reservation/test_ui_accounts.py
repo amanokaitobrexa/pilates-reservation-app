@@ -118,3 +118,30 @@ def test_login_locked_shows_message(page: Page):
     page.fill("#password", USER["password"])
     page.get_by_role("button", name="ログイン").click()
     expect(page.locator("#message")).to_have_text(" ログインの試行回数が上限に達しました。しばらくしてからお試しください")
+
+
+EXTERNAL_NEXTS = [
+    "https://example.com",
+    "//example.com",
+    "/%5Cexample.com",
+    "/%09/example.com",
+    "/%0A/example.com",
+]
+
+@pytest.mark.parametrize("next_url", EXTERNAL_NEXTS)
+def test_login_never_goes_to_external_site(page: Page, next_url):
+    signup(page)
+    page.context.clear_cookies()
+    page.goto(f"{URL}/login?next={next_url}")
+    page.fill("#email", USER["email"])
+    page.fill("#password", USER["password"])
+    page.get_by_role("button", name="ログイン").click()
+    expect(page).to_have_url(f"{URL}/")
+
+
+@pytest.mark.parametrize("next_url", EXTERNAL_NEXTS)
+def test_signup_never_goes_to_external_site(page: Page, next_url):
+    page.goto(f"{URL}/signup?next={next_url}")
+    fill_signup_form(page)
+    page.get_by_role("button", name="登録する").click()
+    expect(page).to_have_url(f"{URL}/")

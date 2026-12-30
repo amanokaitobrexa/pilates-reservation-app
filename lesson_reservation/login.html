@@ -114,10 +114,14 @@
       // ログイン後に戻るページ。自分のサイト内のパスだけを許可する
       function safeNext() {
         const next = new URLSearchParams(location.search).get("next");
-        if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
-          return next;
-        }
+        if (!next) return "/";
+        try {
+          // ブラウザと同じ方法で URL を読み取り、行き先が自分のサイトの時だけ許可する
+          const url = new URL(next, location.origin);
+          return url.origin === location.origin ? next : "/";
+        } catch {
         return "/";
+        }
       }
 
       // 登録画面へ行く時も、戻り先を引き継ぐ
