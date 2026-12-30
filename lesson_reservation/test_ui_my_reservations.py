@@ -127,3 +127,46 @@ def test_menu_link_opens_my_reservations(page: Page):
     page.get_by_role("link", name="予約しているレッスン").click()
     expect(page).to_have_url(f"{URL}/my-reservations")
     expect(page.locator("#list li")).to_have_count(1)
+
+
+def test_back_after_logout_does_not_show_reservations(page: Page):
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#list li")).to_have_count(1)
+
+    page.get_by_role("link", name="予約ページへ戻る").click()
+    page.locator("#account-button").click()
+    page.get_by_role("button", name="ログアウト").click()
+    expect(page.locator("#message")).to_have_text("ログアウトしました")
+
+    # ブラウザの「戻る」を押しても、前の一覧は見えず、ログイン画面に戻る
+    page.go_back()
+    expect(page).to_have_url(f"{URL}/login?next=%2Fmy-reservations")
+
+
+def test_restored_page_does_not_show_reservations_after_logout(page: Page):
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#list li")).to_have_count(1)
+
+    # ブラウザが画面を保存するときの動きを再現する。保存する前に、一覧を消す
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true }))")
+    expect(page.locator("#list li")).to_have_count(0)
+
+    # ログアウトしてから、保存した画面に戻ると、ログイン画面に移る
+    page.request.post(f"{URL}/logout")
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true }))")
+    expect(page).to_have_url(f"{URL}/login?next=%2Fmy-reservations")
+
+
+def test_restored_page_shows_reservations_while_logged_in(page: Page):
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#list li")).to_have_count(1)
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true }))")
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true }))")
+    # ログインしたままなら、一覧をもう一度読み込んで表示する
+    expect(page.locator("#list li")).to_have_count(1)

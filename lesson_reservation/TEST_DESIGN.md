@@ -96,6 +96,7 @@
 | ログアウト | DB のセッションも削除される | `test_logout_deletes_session_row` |
 | 戻り先の検証 | `next` に外部サイトを指定しても、自サイトのトップへ戻る | `test_login_ignores_external_next`（画面） |
 | XSS | アカウント名の `<b>` などが HTML として解釈されない | `test_account_name_is_shown_as_text_not_html`（画面） |
+| ログアウト後の表示 | ブラウザの「戻る」を押しても、予約の一覧が見えない | `test_back_after_logout_does_not_show_reservations`、`test_restored_page_does_not_show_reservations_after_logout`（画面） |
 
 ### 4-5. 設計の整理で見つかった未作成のテスト
 

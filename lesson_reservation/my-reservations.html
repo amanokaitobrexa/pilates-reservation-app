@@ -150,7 +150,14 @@
       }
       loadMyReservations();
     }
-
+    // Safari などは、画面を丸ごと保存して「戻る」で表示する
+    // ログアウト後に見えないように、画面を離れるときに一覧を消し、戻ったときに読み込み直す
+    window.addEventListener("pagehide", () => {
+      document.getElementById("list").replaceChildren();
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) loadMyReservations();
+    });
     loadMyReservations();
   </script>
 </body>
