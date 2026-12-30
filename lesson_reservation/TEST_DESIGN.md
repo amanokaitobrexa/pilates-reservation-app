@@ -94,7 +94,7 @@
 | ログインの失敗理由 | メール違い・パスワード違いで同じ 401 を返す（登録の有無を推測させない） | `test_login_wrong_password_returns_401`, `test_login_unknown_email_returns_same_401` |
 | セッションの期限 | 期限切れのセッションは 401 | `test_expired_session_returns_401` |
 | ログアウト | DB のセッションも削除される | `test_logout_deletes_session_row` |
-| 戻り先の検証 | `next` に外部サイトを指定しても、自サイトのトップへ戻る | `test_login_ignores_external_next`（画面） |
+| 戻り先の検証 | `next` に外部サイトを指定しても、自サイトのトップへ戻る（タブや改行を挟んだ形も含む） | `test_login_never_goes_to_external_site`、`test_signup_never_goes_to_external_site`（画面） |
 | XSS | アカウント名の `<b>` などが HTML として解釈されない | `test_account_name_is_shown_as_text_not_html`（画面） |
 | ログアウト後の表示 | ブラウザの「戻る」を押しても、予約の一覧が見えない | `test_back_after_logout_does_not_show_reservations`、`test_restored_page_does_not_show_reservations_after_logout`（画面） |
 
@@ -163,3 +163,23 @@
 | 画面の表示 | ロック中にログイン | 上限に達したことを表示 | `test_login_locked_shows_message`（画面） |
 
 時間の経過は、実際に待つ代わりに、最後に失敗した時刻を DB で過去にずらして確認しています。
+
+### 4-10. セキュリティテストの見直し
+
+守りの仕組みと既存のテストを突き合わせ、足りない観点を洗い出しました。その中で見つけた 3 つの弱点は修正しています（[不具合報告書](../docs/qa/BUG_REPORTS.md)の BUG-07〜09）。
+
+| 観点 | 値 | 期待 | 対応するテスト |
+|---|---|---|---|
+| 講師画面の失敗の回数（境界値） | 4 回 / 5 回 | 200 / 429 | `test_admin_is_locked_after_5_failures` |
+| 講師画面のロックの時間（境界値） | 14 分後 / 15 分後 | 429 / 200 | `test_admin_lock_expires_after_15_minutes` |
+| 別の入口からの総当たり | キャンセルの API で 5 回失敗 | 一覧もキャンセルも 429 | `test_admin_cancel_failures_are_also_counted` |
+| お客様への影響 | 講師画面がロック中 | ログインとキャンセルができる | `test_admin_lock_does_not_affect_customers` |
+| 使えない文字 | NUL 文字、壊れた文字 | 422 | `test_signup_unusable_character_returns_422`, `test_login_unusable_password_returns_422` |
+| 存在しない年月 | `0000-01`、`10000-01` | 422 | `test_availability_invalid_month_returns_422` |
+| エラーの内容 | 短いパスワードで登録 | 入力したパスワードを返さない | `test_validation_error_does_not_return_password` |
+| 古い Cookie | ログアウト前の Cookie を送る | 401 | `test_old_cookie_cannot_be_used_after_logout` |
+| Cookie の属性 | `COOKIE_SECURE` が true / false | Secure が付く / 付かない。どちらも SameSite=Lax | `test_login_cookie_attributes` |
+| なりすまし | 他人の `user_id` を混ぜて予約 | ログイン中の人の予約になる | `test_create_ignores_user_id_in_body` |
+| 講師画面の XSS | 名前が `<b>` を含む | 3 つの表示とも、文字として表示する | `test_admin_page_shows_name_as_text_not_html`（画面） |
+
+最初から成功したテストは、コードを一時的に壊すと失敗することも確認しました。
