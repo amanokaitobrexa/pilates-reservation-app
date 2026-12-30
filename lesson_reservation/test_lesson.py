@@ -321,3 +321,57 @@ def test_admin_list_includes_customer_info():
     assert second["email"] == OTHER_USER["email"]
     # 予約者ごとにまとめるための ID は、人によって違う
     assert first["user_id"] != second["user_id"]
+
+
+# ---- 講師用パスワードの試行回数の制限 ----
+
+WRONG_ADMIN = {"X-Admin-Password": "wrong"}
+
+
+def fail_admin(times):
+    for _ in range(times):
+        assert client.get("/admin/reservations", headers=WRONG_ADMIN).status_code == 401
+
+
+@pytest.mark.parametrize("failures, expected", [(4, 200), (5, 429)])
+def test_admin_is_locked_after_5_failures(failures, expected):
+    fail_admin(failures)
+    # ロック中は、正しいパスワードでも見られない
+    assert client.get("/admin/reservations", headers=ADMIN_HEADERS).status_code == expected
+
+
+def test_admin_cancel_failures_are_also_counted():
+    created = client.post("/reservations", json=BODY).json()
+    url = f"/reservations/{created['id']}"
+    # キャンセルの API を使って、パスワードを何度も試すこともできない
+    for _ in range(5):
+        assert client.delete(url, headers=WRONG_ADMIN).status_code == 401
+    assert client.delete(url, headers=ADMIN_HEADERS).status_code == 429
+    assert client.get("/admin/reservations", headers=ADMIN_HEADERS).status_code == 429
+
+
+@pytest.mark.parametrize("minutes_ago, expected", [(14, 429), (15, 200)])
+def test_admin_lock_expires_after_15_minutes(minutes_ago, expected):
+    fail_admin(5)
+    # 15 分待つ代わりに、最後に失敗した時刻を過去にずらす
+    with lesson.get_conn() as conn:
+        conn.execute(
+            "UPDATE login_failures SET last_failed_at = now() - make_interval(mins => %s)", (minutes_ago,),
+        )
+    assert client.get("/admin/reservations", headers=ADMIN_HEADERS).status_code == expected
+
+
+def test_admin_success_resets_failures():
+    fail_admin(4)
+    assert client.get("/admin/reservations", headers=ADMIN_HEADERS).status_code == 200
+    fail_admin(4)
+    assert client.get("/admin/reservations", headers=ADMIN_HEADERS).status_code == 200
+
+
+def test_admin_lock_does_not_affect_customers():
+    created = client.post("/reservations", json=BODY).json()
+    fail_admin(5)
+    # お客様は、いつも通りログインと自分の予約のキャンセルができる
+    res = client.post("/login", json={"email": USER["email"], "password": USER["password"]})
+    assert res.status_code == 200
+    assert client.delete(f"/reservations/{created['id']}").status_code == 200
