@@ -62,6 +62,10 @@
         }
         td { padding: 0; border-bottom: none; }
         td:last-child { margin-left: auto; }
+        /* 日付順の表示では、名前とキャンセルをいつも 2 段目に並べる */
+        #date-view tr::after { content: ""; flex-basis: 100%; }
+        #date-view td:nth-child(4), #date-view td:last-child { order: 1; }
+        #date-view td:nth-child(4) { flex: 1; overflow-wrap: anywhere; }
       }
     </style>
 </head>
