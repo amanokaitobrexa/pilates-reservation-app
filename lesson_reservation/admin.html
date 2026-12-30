@@ -49,6 +49,20 @@
       #message { margin: 12px 0 0; color: #556b5d; }
       #message.error { color: #b45348; }
       #empty { color: #76726b; text-align: center; }
+      /* スマートフォンの幅では、表をやめて 1 件ずつ折り返して並べる */
+      @media (max-width: 560px) {
+        thead { display: none; }
+        tr {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px 14px;
+          padding: 12px 0;
+          border-bottom: 1px solid #e5ded4;
+        }
+        td { padding: 0; border-bottom: none; }
+        td:last-child { margin-left: auto; }
+      }
     </style>
 </head>
 <body>
