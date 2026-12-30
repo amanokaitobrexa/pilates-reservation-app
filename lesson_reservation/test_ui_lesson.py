@@ -392,3 +392,23 @@ def test_admin_date_view_puts_name_and_cancel_on_second_line(page: Page, name):
     # 名前とキャンセルは、日付の下の段にある
     for i in (3, 4):
         assert cells.nth(i).bounding_box()["y"] >= date_box["y"] + date_box["height"]
+
+
+def test_admin_page_shows_error_and_lock_message(page: Page):
+    login_as(page)
+    res = page.request.post(f"{URL}/reservations", data={"instructor": "Miki", "date": DATE_1, "time": "10:00"})
+    assert res.status == 201
+
+    page.goto(f"{URL}/admin")
+    page.fill("#password", "wrong-password")
+    page.get_by_role("button", name="表示する").click()
+    expect(page.locator("#message")).to_have_text("パスワードが違います")
+    expect(page.locator("#rows tr")).to_have_count(0)
+
+    # 画面で 1 回失敗したので、残りの 4 回は API で失敗させる
+    for _ in range(4):
+        page.request.get(f"{URL}/admin/reservations", headers={"X-Admin-Password": "wrong-password"})
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+    expect(page.locator("#message")).to_have_text("試行回数が上限に達しました。しばらくしてからお試しください")
+    expect(page.locator("#rows tr")).to_have_count(0)

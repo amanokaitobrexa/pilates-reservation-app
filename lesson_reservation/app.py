@@ -6,7 +6,7 @@ import psycopg
 
 from db import get_conn, DATABASE_URL
 import accounts
-from accounts import get_current_user, get_optional_user
+from accounts import get_current_user, get_optional_user, is_login_locked, record_login_failure
 from fastapi import Depends, FastAPI, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pathlib import Path
@@ -96,6 +96,28 @@ def is_admin(password: str | None) -> bool:
     )
 
 
+# login_failures テーブルで、講師画面の失敗を数えるための名前
+# # （メールアドレスの形ではないので、お客様の記録とは重ならない）
+ADMIN_LOCK_KEY = "admin"
+
+
+def require_admin(password: str | None) -> None:
+    # 講師のパスワードを確かめる。続けて間違えたら、しばらく受け付けない
+    if password is None:
+        raise HTTPException(status_code=401, detail="パスワードが違います")
+    with get_conn() as conn:
+        if is_login_locked(conn, ADMIN_LOCK_KEY):
+            raise HTTPException(status_code=429, detail="試行回数が上限に達しました。しばらくしてからお試しください",)
+    if not is_admin(password):
+        # with の中で raise すると記録が取り消されるので、with を抜けてから raise する
+        with get_conn() as conn:
+            record_login_failure(conn, ADMIN_LOCK_KEY)
+        raise HTTPException(status_code=401, detail="パスワードが違います")
+    with get_conn() as conn:
+        # 正しいパスワードなら、失敗の記録を消す
+        conn.execute("DELETE FROM login_failures WHERE email = %s", (ADMIN_LOCK_KEY,))
+
+
 @app.post("/reservations", status_code=201)
 def create_reservation(data: ReservationCreate, user: dict =
 Depends(get_current_user)):
@@ -124,8 +146,10 @@ def cancel_reservation(
     x_admin_password: str | None = Header(default=None),
     user: dict | None = Depends(get_optional_user),
 ):
+    if x_admin_password is not None:
+        require_admin(x_admin_password)
     with get_conn() as conn:
-        if is_admin(x_admin_password):
+        if x_admin_password is not None:
             # 講師は全件キャンセルできる
             cur = conn.execute(
                 "DELETE FROM reservations WHERE id = %s",
@@ -169,8 +193,7 @@ def admin_page():
 
 @app.get("/admin/reservations")
 def admin_list_reservations(x_admin_password: str | None = Header(default=None)):
-    if not is_admin(x_admin_password):
-        raise HTTPException(status_code=401, detail="パスワードが違います")
+    require_admin(x_admin_password)
     with get_conn() as conn:
         return conn.execute(
             """

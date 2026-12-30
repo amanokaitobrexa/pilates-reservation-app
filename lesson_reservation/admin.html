@@ -134,7 +134,7 @@
         headers: { "X-Admin-Password": adminPassword },
       });
       if (!res.ok) {
-        showMessage("パスワードが違います", true);
+        showMessage((await res.json()).detail, true);
         return;
       }
       items = await res.json();
