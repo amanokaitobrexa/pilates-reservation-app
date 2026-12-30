@@ -373,3 +373,22 @@ def test_admin_page_is_readable_on_narrow_screen(page: Page, view):
     assert button.bounding_box()["height"] < 50
     # 画面が横にはみ出さない
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
+
+
+@pytest.mark.parametrize("name", ["葵", "あ" * 20])
+def test_admin_date_view_puts_name_and_cancel_on_second_line(page: Page, name):
+    login_as(page, {**USER, "name": name})
+    res = page.request.post(f"{URL}/reservations", data={"instructor": "Miki", "date": DATE_1, "time": "10:00"})
+    assert res.status == 201
+
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+
+    cells = page.locator("#rows tr td")
+    expect(cells).to_have_count(5)
+    date_box = cells.nth(0).bounding_box()
+    # 名前とキャンセルは、日付の下の段にある
+    for i in (3, 4):
+        assert cells.nth(i).bounding_box()["y"] >= date_box["y"] + date_box["height"]
