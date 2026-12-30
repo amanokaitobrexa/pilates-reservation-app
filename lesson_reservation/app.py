@@ -52,7 +52,7 @@ INSTRUCTORS = [
     "Roppongi",
     "Nanase",
     "Yagi",
-    "Kujou",
+    "Kuri",
     "Jumonji"
 ]
 
