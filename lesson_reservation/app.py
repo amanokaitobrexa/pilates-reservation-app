@@ -10,7 +10,8 @@ from accounts import get_current_user, get_optional_user, is_login_locked, recor
 from fastapi import Depends, FastAPI, HTTPException, Header
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pathlib import Path
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 
 # スタジオは日本にあるので、「今日」は日本時間で判定する
 # (Render などのサーバーは UTC で動くため、date.today()だと 0~9 時にずれる)
@@ -34,6 +35,13 @@ async def disable_cache(request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # 入力された値（パスワードなど）は送り返さず、場所と理由だけを返す
+    errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 INSTRUCTORS = [
     "Ichikawa",
@@ -234,10 +242,13 @@ TIME_SLOTS = [
 def get_availability(instructor: str, month: str):
     # month は "YYYY-MM" 形式を想定
     try:
-        year, mon = map(int, month.split("-"))
-        last_day = calendar.monthrange(year, mon)[1]
-    except (ValueError, IndexError):
+        first_day = datetime.date.fromisoformat(f"{month}-01")
+    except ValueError:
         raise HTTPException(status_code=422, detail="月は YYYY-MM 形式で指定してください")
+    if "\x00" in instructor:
+        raise HTTPException(status_code=422, detail="使えない文字が含まれています")
+    year, mon = first_day.year, first_day.month
+    last_day = calendar.monthrange(year, mon)[1]
 
     start_date = f"{year:04d}-{mon:02d}-01"
     end_date = f"{year:04d}-{mon:02d}-{last_day:02d}"

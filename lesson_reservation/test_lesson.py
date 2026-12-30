@@ -204,7 +204,7 @@ def test_availability_filters_by_instructor():
     assert res.json()["booked"] == {}
 
 
-@pytest.mark.parametrize("bad_month", ["2026-13", "2026/12", "abc", ""])
+@pytest.mark.parametrize("bad_month", ["2026-13", "2026/12", "abc", "", "0000-01", "10000-01", "2026-1"])
 def test_availability_invalid_month_returns_422(bad_month):
     res = client.get(f"/availability?instructor=スタッフ１&month={bad_month}")
     assert res.status_code == 422
@@ -375,3 +375,8 @@ def test_admin_lock_does_not_affect_customers():
     res = client.post("/login", json={"email": USER["email"], "password": USER["password"]})
     assert res.status_code == 200
     assert client.delete(f"/reservations/{created['id']}").status_code == 200
+
+
+def test_availability_nul_character_returns_422():
+    res = client.get(f"/availability?instructor=Miki%00&month={FUTURE_DATE[:7]}")
+    assert res.status_code == 422

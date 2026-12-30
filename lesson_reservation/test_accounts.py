@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi.testclient import TestClient
 
@@ -253,3 +254,37 @@ def test_unknown_email_is_also_locked():
     # 登録のないメールも同じ動きにして、登録の有無を推測させない
     fail_login(5, email="unknown@example.com")
     assert login(email="unknown@example.com").status_code == 429
+
+
+# ---- 特殊な文字の入力 ----
+
+# \x00 は NUL 文字、\ud800 は単独では使えない壊れた文字
+@pytest.mark.parametrize("bad", ["\x00", "\ud800"])
+@pytest.mark.parametrize(
+    "make_override",
+    [
+        lambda bad: {"name": f"ピラ{bad}太郎"},
+        lambda bad: {"purposes": [{"purpose": "other", "detail": f"腰痛{bad}"}]},
+    ],
+    ids=["name", "detail"],
+)
+def test_signup_unusable_character_returns_422(make_override, bad):
+    # json= では壊れた文字を送れないので、自分で JSON の文字列にして送る
+    body = json.dumps({**SIGNUP, **make_override(bad)})
+    res = client.post("/signup", content=body, headers={"Content-Type": "application/json"})
+    assert res.status_code == 422
+
+
+def test_validation_error_does_not_return_password():
+    res = client.post("/signup", json={**SIGNUP, "password": "secret7"})
+    assert res.status_code == 422
+    # 入力したパスワードを、エラーの中に含めて送り返さない
+    assert "secret7" not in res.text
+    assert res.json()["detail"][0]["loc"] == ["body", "password"]
+
+
+@pytest.mark.parametrize("password", ["a" * 129, "pilates\ud800"], ids=["129_chars", "broken_char"])
+def test_login_unusable_password_returns_422(password):
+    body = json.dumps({"email": SIGNUP["email"], "password": password})
+    res = client.post("/login", content=body, headers={"Content-Type": "application/json"})
+    assert res.status_code == 422
