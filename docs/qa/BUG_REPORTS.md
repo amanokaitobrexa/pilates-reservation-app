@@ -65,7 +65,7 @@
 - **実際の結果**：名前と「キャンセル」が 1 文字ずつ縦に並ぶ
 - **影響**：講師がスマートフォンで確認するときに読みにくい。操作はできる
 - **原因**：列の数が多く、狭い幅では文字を折り返す幅しか残らない
-- **対応**：幅 560px 以下では表をやめて、1 件ずつ折り返して並べるようにした
+- **対応**：幅 560px 以下では表をやめて、1 件ずつ折り返して並べるようにした（[PR #52](https://github.com/amanokaitobrexa/pilates-reservation-app/pull/52)）
 - **確認したテスト**：`test_admin_page_is_readable_on_narrow_screen`（3 つの表示、20 文字の名前）。読みやすさは目でも確認した
 
 ## BUG-05 カレンダーとフォームの担当が連動せず、違う担当で予約しやすい
@@ -78,7 +78,7 @@
 - **実際の結果**：フォームの担当は変わらない
 - **影響**：確認のダイアログを見落とすと、希望と違う担当で予約してしまう
 - **原因**：2 つの選択欄が別々で、枠を押したときだけフォームに反映される
-- **対応**：どちらかの担当を変えると、もう片方とカレンダーの空き状況も変わるようにした
+- **対応**：どちらかの担当を変えると、もう片方とカレンダーの空き状況も変わるようにした（[PR #50](https://github.com/amanokaitobrexa/pilates-reservation-app/pull/50)）
 - **確認したテスト**：`test_calendar_and_form_use_same_instructor`
 
 ## BUG-06 ログアウト後に「戻る」を押すと、予約の一覧が見える
@@ -92,7 +92,7 @@
 - **実際の結果**：ログアウト前の予約の一覧が表示される
 - **影響**：共有のパソコンでは、次に使う人に予約の日時と担当が見える。操作はサーバーが 401 で断るため、キャンセルはできない
 - **原因**：ブラウザによって 2 つあった。Chrome は、保存していた予約データを使い回していた。Safari は、表示中の画面を丸ごと保存し（bfcache）、サーバーに問い合わせずに表示していた
-- **対応**：すべての応答に `Cache-Control: no-store` を付けた。さらに、画面を離れるときに一覧を消し、戻ったときに読み込み直すようにした
+-- **対応**：すべての応答に `Cache-Control: no-store` を付けた。さらに、画面を離れるときに一覧を消し、戻ったときに読み込み直すようにした（[PR #51](https://github.com/amanokaitobrexa/pilates-reservation-app/pull/51)）
 - **確認したテスト**：`test_back_after_logout_does_not_show_reservations`、`test_restored_page_does_not_show_reservations_after_logout`、`test_restored_page_shows_reservations_while_logged_in`。bfcache は自動テストで再現できないため、Chrome 159 と Safari 26.6 でも手動で確認した
 
 
