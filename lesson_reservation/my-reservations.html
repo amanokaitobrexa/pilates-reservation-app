@@ -45,8 +45,8 @@
       padding: 28px;
       box-shadow: 0 10px 30px rgba(47, 51, 48, 0.05);
     }
-    #list { list-style: none; margin: 0; padding: 0; }
-    #list li {
+    #list, #history-list { list-style: none; margin: 0; padding: 0; }
+    #list li, #history-list li {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -54,7 +54,9 @@
       padding: 14px 0;
       border-bottom: 1px solid var(--border);
     }
-    #list li:last-child { border-bottom: none; }
+    #list li:last-child, #history-list li:last-child { border-bottom: none; }
+    #history { margin-top: 24px; }
+    #history h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 8px; }
     .when { font-weight: 600; }
     .who { font-size: 0.85rem; color: var(--muted); }
     .cancel-btn {
@@ -94,6 +96,10 @@
       <ul id="list"></ul>
       <p id="empty" class="empty-state" hidden>予約しているレッスンはありません</p>
     </section>
+    <section id="history" class="card" hidden>
+      <h2>受講履歴</h2>
+      <ul id="history-list"></ul>
+    </section>
   </div>
 
   <script>
@@ -113,7 +119,9 @@
       const reservations = await res.json();
 
       const list = document.getElementById("list");
+      const history = document.getElementById("history-list");
       list.replaceChildren();
+      history.replaceChildren();
       for (const r of reservations) {
         const li = document.createElement("li");
 
@@ -125,6 +133,12 @@
         who.className = "who";
         who.textContent = `担当：${r.instructor}`;
         info.append(when, who);
+        // 開始時刻を過ぎた予約は、キャンセルボタンをつけずに、新しい順で受講履歴に入れる
+        if (r.is_past) {
+          li.append(info);
+          history.prepend(li);
+          continue;
+        }
 
         const btn = document.createElement("button");
         btn.type = "button";
@@ -135,7 +149,8 @@
         li.append(info, btn);
         list.append(li);
       }
-      document.getElementById("empty").hidden = reservations.length > 0;
+      document.getElementById("empty").hidden = list.children.length > 0;
+      document.getElementById("history").hidden = history.children.length === 0;
     }
 
     async function cancelReservation(r) {
@@ -154,6 +169,7 @@
     // ログアウト後に見えないように、画面を離れるときに一覧を消し、戻ったときに読み込み直す
     window.addEventListener("pagehide", () => {
       document.getElementById("list").replaceChildren();
+      document.getElementById("history-list").replaceChildren();
     });
     window.addEventListener("pageshow", (e) => {
       if (e.persisted) loadMyReservations();

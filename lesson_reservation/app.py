@@ -22,7 +22,10 @@ def now_jst() -> datetime.datetime:
     return datetime.datetime.now(JST)
 def today_jst() -> datetime.date:
     return now_jst().date()
-
+def has_started(date: str, time: str) -> bool:
+    # 開始時刻ちょうどから「過ぎた」とみなす
+    start = datetime.datetime.fromisoformat(f"{date}T{time}").replace(tzinfo=JST)
+    return start <= now_jst()
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
@@ -92,8 +95,7 @@ class ReservationCreate(BaseModel):
     @model_validator(mode="after")
     def slot_must_not_have_started(self):
         # 日付と時刻の両方がそろってから、開始時刻を過ぎていないか確かめる
-        start = datetime.datetime.fromisoformat(f"{self.date}T{self.time}").replace(tzinfo=JST)
-        if start <= now_jst():
+        if has_started(self.date, self.time):
             raise ValueError("過ぎた時刻は予約できません")
         return self
 
@@ -165,6 +167,12 @@ def cancel_reservation(
             )
         elif user is not None:
             # 予約者は、自分の予約だけキャンセルできる
+            row = conn.execute(
+                "SELECT date::text, time FROM reservations WHERE id = %s AND user_id = %s",
+                (reservation_id, user["id"]),
+            ).fetchone()
+            if row is not None and has_started(row["date"], row["time"]):
+                raise HTTPException(status_code=409, detail="開始時刻を過ぎた予約はキャンセルできません")
             cur = conn.execute(
                 "DELETE FROM reservations WHERE id = %s AND user_id = %s",
                 (reservation_id, user["id"]),
@@ -182,7 +190,7 @@ def cancel_reservation(
 def list_reservations(user: dict = Depends(get_current_user)):
     # ログイン中のユーザーの予約だけを返す
     with get_conn() as conn:
-        return conn.execute(
+        rows = conn.execute(
             """
             SELECT reservations.id, users.name, reservations.instructor,          reservations.date::text, reservations.time
             FROM reservations
@@ -192,6 +200,8 @@ def list_reservations(user: dict = Depends(get_current_user)):
             """,
             (user["id"],),
         ).fetchall()
+        # 開始時刻を過ぎた予約は、画面で受講履歴として表示する
+        return[{**r, "is_past": has_started(r["date"], r["time"])} for r in rows]
 
 
 @app.get("/admin")
