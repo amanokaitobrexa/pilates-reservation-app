@@ -170,3 +170,55 @@ def test_restored_page_shows_reservations_while_logged_in(page: Page):
     page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true }))")
     # ログインしたままなら、一覧をもう一度読み込んで表示する
     expect(page.locator("#list li")).to_have_count(1)
+
+
+def add_past_reservation(days_ago):
+    # 過去の予約は API では作れないので、DB に直接入れる
+    day = (JST_TODAY - timedelta(days=days_ago)).isoformat()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO reservations (user_id, instructor, date, time)
+            SELECT id, 'Ichikawa', %s, '10:00' FROM users WHERE email = %s
+            """, 
+            (day, USER["email"]),
+        )
+    return day
+
+
+def test_past_reservations_are_shown_as_history(page: Page):
+    login_as(page)
+    older = add_past_reservation(days_ago=2)
+    newer = add_past_reservation(days_ago=1)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+
+    # これからの予約だけが、上の一覧に出る
+    expect(page.locator("#list li")).to_have_count(1)
+    expect(page.locator("#list li")).to_contain_text(DATE_1)
+
+    # 過ぎた予約は、新しい順で受講履歴に出て、キャンセルボタンは出ない
+    rows = page.locator("#history-list li")
+    expect(rows).to_have_count(2)
+    expect(rows.nth(0)).to_contain_text(newer)
+    expect(rows.nth(1)).to_contain_text(older)
+    expect(rows.get_by_role("button")).to_have_count(0)
+
+
+def test_history_is_hidden_when_empty(page: Page):
+    login_as(page)
+    reserve(page)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#list li")).to_have_count(1)
+    expect(page.locator("#history")).to_be_hidden()
+
+
+def test_history_is_cleared_when_leaving_page(page: Page):
+    login_as(page)
+    add_past_reservation(days_ago=1)
+    page.goto(f"{URL}/my-reservations")
+    expect(page.locator("#history-list li")).to_have_count(1)
+    expect(page.locator("#empty")).to_be_visible()
+
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true }))")
+    expect(page.locator("#history-list li")).to_have_count(0)

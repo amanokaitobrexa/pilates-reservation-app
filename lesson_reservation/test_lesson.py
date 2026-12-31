@@ -394,3 +394,45 @@ def test_create_ignores_user_id_in_body():
     assert len(client.get("/reservations").json()) == 1
     switch_user(OTHER_USER)
     assert client.get("/reservations").json() == []
+
+
+def add_past_reservation(email=USER["email"]):
+    # 過去の予約は API では作れないので、DB に直接入れる
+    yesterday = (TODAY - timedelta(days=1)).isoformat()
+    with lesson.get_conn() as conn:
+        return conn.execute(
+            """
+            INSERT INTO reservations (user_id, instructor, date, time)
+            SELECT id, 'Ichikawa', %s, '10:00' FROM users WHERE email = %s
+            RETURNING id
+            """,
+            (yesterday, email),
+        ).fetchone()["id"]
+
+
+@pytest.mark.parametrize("hour, minute, expected", [(9, 59, False), (10, 0, True), (10, 1, True)])
+def test_reservation_becomes_past_at_start_time(monkeypatch, hour, minute, expected):
+    client.post("/reservations", json=BODY)
+    d = date.fromisoformat(FUTURE_DATE)
+    fixed = datetime(d.year, d.month, d.day, hour, minute, tzinfo=lesson.JST)
+    monkeypatch.setattr(lesson, "now_jst", lambda: fixed)
+    assert client.get("/reservations").json()[0]["is_past"] is expected
+
+
+def test_customer_cannot_cancel_past_reservation():
+    reservation_id = add_past_reservation()
+    assert client.delete(f"/reservations/{reservation_id}").status_code == 409
+    # 履歴は消えずに残っている
+    assert len(client.get("/reservations").json()) == 1
+
+
+def test_other_users_past_reservation_returns_404():
+    reservation_id = add_past_reservation()
+    switch_user(OTHER_USER)
+    assert client.delete(f"/reservations/{reservation_id}").status_code == 404
+
+
+def test_admin_can_cancel_past_reservation():
+    reservation_id = add_past_reservation()
+    res = client.delete(f"/reservations/{reservation_id}", headers={"X-Admin-Password": lesson.ADMIN_PASSWORD})
+    assert res.status_code == 200

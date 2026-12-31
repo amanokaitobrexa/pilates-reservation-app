@@ -183,3 +183,17 @@
 | 講師画面の XSS | 名前が `<b>` を含む | 3 つの表示とも、文字として表示する | `test_admin_page_shows_name_as_text_not_html`（画面） |
 
 最初から成功したテストは、コードを一時的に壊すと失敗することも確認しました。
+
+### 4-11. 受講履歴
+
+キャンセルされずに開始時刻を過ぎた予約を、受講履歴として表示します。出欠は記録していないため、来なかった人の予約は講師が講師画面から消す運用です。
+
+| 観点 | 値 | 期待 | 対応するテスト |
+|---|---|---|---|
+| 履歴に切り替わる時刻（10:00 の予約） | 今が 09:59 / 10:00 / 10:01 | 予約 / 履歴 / 履歴 | `test_reservation_becomes_past_at_start_time` |
+| 予約者によるキャンセル | 自分の過ぎた予約 | 409（履歴は残る） | `test_customer_cannot_cancel_past_reservation` |
+| 他人によるキャンセル | 他人の過ぎた予約 | 404（予約があることを知らせない） | `test_other_users_past_reservation_returns_404` |
+| 講師によるキャンセル | 過ぎた予約 | 200 | `test_admin_can_cancel_past_reservation` |
+| 画面の表示 | これからの予約 1 件、過ぎた予約 2 件 | 別々に表示。履歴は新しい順で、キャンセルボタンなし | `test_past_reservations_are_shown_as_history`（画面） |
+| 履歴がないとき | これからの予約だけ | 受講履歴の枠を出さない | `test_history_is_hidden_when_empty`（画面） |
+| 画面を離れたとき | 履歴が 1 件 | 履歴を画面から消す | `test_history_is_cleared_when_leaving_page`（画面） |
