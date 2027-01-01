@@ -198,6 +198,6 @@
 | 履歴がないとき | これからの予約だけ | 受講履歴の枠を出さない | `test_history_is_hidden_when_empty`（画面） |
 | 画面を離れたとき | 履歴が 1 件 | 履歴を画面から消す | `test_history_is_cleared_when_leaving_page`（画面） |
 | 講師画面の API | 過ぎた予約とこれからの予約 | `is_past` が true / false | `test_admin_list_marks_past_reservations` |
-| 講師画面の切り替え | 「これから」/「受講履歴」 | 別々に表示。履歴は新しい順で、ボタンは「記録を削除」 | `test_admin_page_separates_upcoming_and_history`（画面） |
+| 講師画面の切り替え | 「予約一覧」/「受講履歴」 | 別々に表示。履歴は新しい順で、ボタンは「記録を削除」 | `test_admin_page_separates_upcoming_and_history`（画面） |
 | 講師画面の件数 | これから 1 件、過ぎた予約 2 件 | 混ざらずに 1件 / 2件 | `test_admin_counts_do_not_mix_upcoming_and_history`（画面） |
 | 講師による記録の削除 | 受講履歴の 1 件 | 記録が消え、受講履歴の表示のまま | `test_admin_can_delete_history_record`（画面） |
