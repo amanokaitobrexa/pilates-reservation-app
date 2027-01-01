@@ -436,3 +436,10 @@ def test_admin_can_cancel_past_reservation():
     reservation_id = add_past_reservation()
     res = client.delete(f"/reservations/{reservation_id}", headers={"X-Admin-Password": lesson.ADMIN_PASSWORD})
     assert res.status_code == 200
+
+
+def test_admin_list_marks_past_reservations():
+    add_past_reservation()
+    client.post("/reservations", json=BODY)
+    rows = client.get("/admin/reservations", headers=ADMIN_HEADERS).json()
+    assert [r["is_past"] for r in rows] == [True, False]

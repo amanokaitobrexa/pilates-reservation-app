@@ -39,7 +39,8 @@
       button.primary { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
       button.tab { border-color: #e5ded4; color: #556b5d; }
       button.tab[aria-pressed="true"] { background: #8a9a8c; border-color: #8a9a8c; color: #ffffff; }
-      #view-switch { margin-top: 16px; }
+      #period-switch { margin-top: 16px; }
+      #view-switch { margin-top: 8px; }
       .customer, .instructor {margin-top: 28px; }
       .customer h2, .instructor h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
       .customer .email { font-size: 0.85rem; color: #76726b; margin: 4px 0 0; }
@@ -78,6 +79,10 @@
         <button id="login-btn" class="primary" type="button">表示する</button>
       </div>
       <p id="message"></p>
+      <div id="period-switch" class="row" style="display: none;">
+        <button id="period-upcoming" class="tab" type="button">これから</button>
+        <button id="period-past" class="tab" type="button">受講履歴</button>
+      </div>
       <div id="view-switch" class="row" style="display: none;">
         <button id="view-date" class="tab" type="button">日付順</button>
         <button id="view-customer" class="tab" type="button">予約者ごと</button>
@@ -120,7 +125,9 @@
   </template>
   <script>
     let adminPassword = "";
+    let allItems = [];
     let items = [];
+    let period = "upcoming";
     let instructors = [];
     let view = "date";
 
@@ -138,9 +145,10 @@
         showMessage((await res.json()).detail, true);
         return;
       }
-      items = await res.json();
+      allItems = await res.json();
       // 講師の並び順は、予約画面のプルダウンと同じものを使う
       instructors = (await (await fetch("/instructors")).json()).instructors;
+      document.getElementById("period-switch").style.display = "flex";
       document.getElementById("view-switch").style.display = "flex";
       render();
     }
@@ -155,8 +163,8 @@
       }
       const actionTd = document.createElement("td");
       const btn = document.createElement("button");
-      btn.textContent = "キャンセル";
-      btn.addEventListener("click", () => cancelAny(r.id));
+      btn.textContent = r.is_past ? "記録を削除" : "キャンセル";
+      btn.addEventListener("click", () => cancelAny(r));
       actionTd.append(btn);
       tr.append(actionTd);
       return tr;
@@ -214,6 +222,9 @@
     }
 
     function render() {
+      // 選ばれている期間の予約だけを表示する。受講履歴は新しい順にする
+      items = allItems.filter((r) => r.is_past === (period === "past"));
+      if (period === "past") items.reverse();
       renderByDate();
       renderByCustomer();
       renderByInstructor();
@@ -222,22 +233,33 @@
         document.getElementById(`${name}-view`).style.display = name === view ? "": "none";
         document.getElementById(`view-${name}`).setAttribute("aria-pressed", name === view);
       }
+
+      for (const name of ["upcoming", "past"]) {
+        document.getElementById(`period-${name}`).setAttribute("aria-pressed", name === period);
+      }
+      document.getElementById("empty").textContent = period === "past" ? "受講履歴はありません" : "予約はありません";
       document.getElementById("empty").style.display = items.length === 0 ? "block": "none";
     }
 
+    function setPeriod(name) {
+      period = name;
+      render();
+    }
     function setView(name) {
       view = name;
       render();
     }
 
-    async function cancelAny(id) {
-      if (!confirm("この予約をキャンセルしますか？")) return;
-      const res = await fetch(`/reservations/${id}`, {
+    async function cancelAny(r) {
+      const question = r.is_past ? "この受講記録を削除しますか？（元に戻せません）" : "この予約をキャンセルしますか？";
+      if (!confirm(question)) return;
+      const res = await fetch(`/reservations/${r.id}`, {
         method: "DELETE",
         headers: { "X-Admin-Password": adminPassword },
       });
       const date = await res.json();
-      showMessage(res.ok ? date.message : date.detail, !res.ok);
+      const done = r.is_past ? "記録を削除しました" : date.message;
+      showMessage(res.ok ? done : date.detail, !res.ok);
       loadAll();
     }
 
@@ -246,6 +268,8 @@
       showMessage("");
       loadAll();
     });
+    document.getElementById("period-upcoming").addEventListener("click", () => setPeriod("upcoming"));
+    document.getElementById("period-past").addEventListener("click", () => setPeriod("past"));
     document.getElementById("view-date").addEventListener("click", () => setView("date"));
     document.getElementById("view-customer").addEventListener("click", () => setView("customer"));
     document.getElementById("view-instructor").addEventListener("click", () => setView("instructor"));

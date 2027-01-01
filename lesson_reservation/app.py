@@ -213,7 +213,7 @@ def admin_page():
 def admin_list_reservations(x_admin_password: str | None = Header(default=None)):
     require_admin(x_admin_password)
     with get_conn() as conn:
-        return conn.execute(
+        rows = conn.execute(
             """
             SELECT reservations.id, reservations.user_id, users.name, users.email,
             reservations.instructor, reservations.date::text, reservations.time
@@ -222,6 +222,7 @@ def admin_list_reservations(x_admin_password: str | None = Header(default=None))
             ORDER BY reservations.date, reservations.time
             """
         ).fetchall()
+    return [{**r, "is_past": has_started(r["date"], r["time"])} for r in rows]
 
 
 @app.get("/my-reservations")
