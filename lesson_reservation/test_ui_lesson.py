@@ -429,3 +429,75 @@ def test_admin_page_shows_name_as_text_not_html(page: Page, view):
     area = page.locator(f"#{view}-view")
     expect(area).to_contain_text("<b>危険テスト</b>")
     expect(area.locator("b")).to_have_count(0)
+
+
+# ---- 講師画面の受講履歴 ----
+
+def add_past_reservation(days_ago, instructor="Ichikawa"):
+    # 過去の予約は API では作れないので、DB に直接入れる
+    day = (JST_TODAY - timedelta(days=days_ago)).isoformat()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO reservations (user_id, instructor, date, time)
+            SELECT id, %s, %s, '10:00' FROM users WHERE email = %s
+            """,
+            (instructor, day, USER["email"]),
+        )
+    return day
+
+
+def open_admin(page: Page):
+    page.goto(f"{URL}/admin")
+    page.fill("#password", ADMIN_PASSWORD)
+    page.get_by_role("button", name="表示する").click()
+
+
+def test_admin_page_separates_upcoming_and_history(page: Page):
+    login_as(page)
+    older = add_past_reservation(days_ago=2)
+    newer = add_past_reservation(days_ago=1)
+    page.request.post(f"{URL}/reservations", data={"instructor": "Ichikawa", "date": DATE_1, "time": "10:00"})
+    open_admin(page)
+
+    # 最初は、これからの予約だけが出る
+    rows = page.locator("#rows tr")
+    expect(rows).to_have_count(1)
+    expect(rows).to_contain_text(DATE_1)
+    expect(rows.get_by_role("button")).to_have_text("キャンセル")
+
+    # 受講履歴は新しい順で、ボタンの名前も変わる
+    page.get_by_role("button", name="受講履歴").click()
+    expect(rows).to_have_count(2)
+    expect(rows.nth(0)).to_contain_text(newer)
+    expect(rows.nth(1)).to_contain_text(older)
+    expect(rows.get_by_role("button")).to_have_text(["記録を削除", "記録を削除"])
+
+
+def test_admin_counts_do_not_mix_upcoming_and_history(page: Page):
+    login_as(page)
+    add_past_reservation(days_ago=1, instructor="Miki")
+    add_past_reservation(days_ago=2, instructor="Miki")
+    page.request.post(f"{URL}/reservations", data={"instructor": "Miki", "date": DATE_1, "time": "10:00"})
+    open_admin(page)
+
+    page.get_by_role("button", name="講師ごと").click()
+    expect(page.locator(".instructor h2")).to_have_text(["Miki (1件)"])
+    # 期間を切り替えても、「講師ごと」の表示のまま、件数が変わる
+    page.get_by_role("button", name="受講履歴").click()
+    expect(page.locator(".instructor h2")).to_have_text(["Miki (2件)"])
+
+
+def test_admin_can_delete_history_record(page: Page):
+    login_as(page)
+    add_past_reservation(days_ago=1)
+    open_admin(page)
+    expect(page.locator("#empty")).to_have_text("予約はありません")
+    page.get_by_role("button", name="受講履歴").click()
+
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="記録を削除").click()
+    expect(page.locator("#message")).to_have_text("記録を削除しました")
+    # 削除しても受講履歴の表示のまま、記録だけが消える
+    expect(page.locator("#rows tr")).to_have_count(0)
+    expect(page.locator("#empty")).to_have_text("受講履歴はありません")
