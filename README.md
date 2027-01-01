@@ -32,6 +32,10 @@ FastAPI と PostgreSQL で作った予約管理アプリです。API は pytest�
 |---|---|
 | ![講師用画面の予約者ごとの一覧](docs/admin-customer.png) | ![講師用画面の講師ごとの一覧](docs/admin-instructor.png) |
 
+過ぎた予約は「受講履歴」に分かれ、新しい順に並びます。
+
+![講師用画面の受講履歴](docs/admin-history.png)
+
 ![API テストレポート](docs/test-report-api.png)
 
 ![画面テストレポート](docs/test-report-ui.png)
